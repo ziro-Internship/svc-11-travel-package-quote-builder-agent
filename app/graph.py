@@ -6,18 +6,17 @@
 - approval: risky tools (NEEDS_APPROVAL) stop here until state["approved"] is True.
 - tools:    runs the tool and gives the result back to the agent.
 """
-from pathlib import Path
-
 from langchain_core.messages import AIMessage, SystemMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from app.llm import get_llm
+from app.prompts import load_system_prompt
 from app.state import AgentState
 from app.tools import NEEDS_APPROVAL, TOOLS
 
-SYSTEM_PROMPT = (Path(__file__).parent / "prompts" / "system.md").read_text(encoding="utf-8")
+SYSTEM_PROMPT = load_system_prompt()
 
 
 def build_graph(llm=None, checkpointer=None):

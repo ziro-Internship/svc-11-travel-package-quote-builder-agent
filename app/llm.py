@@ -1,20 +1,104 @@
 """Picks the language model (Day 8).
 
-With LLM_MODEL set (see .env.example) the real model is used. Without it, OfflineLLM runs:
-a tiny rule-based stand-in so the graph, tests and evals work with no API key.
+With LLM_MODEL set (see .env.example) the configured provider model (e.g. Gemini)
+is used via `init_chat_model`. Without it, `OfflineLLM` runs: a deterministic
+rule-based stand-in so the graph, tests, and evals work with no API key.
+
+Never hardcode, log, or expose API credentials.
 """
+from __future__ import annotations
+
 import os
 import re
 import uuid
+from typing import Any, TypeVar
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from pydantic import BaseModel
+
+SchemaT = TypeVar("SchemaT", bound=BaseModel)
+
+
+class _OfflineStructuredRunnable:
+    """Minimal runnable returned by `OfflineLLM.with_structured_output`."""
+
+    def __init__(self, schema: type[SchemaT]) -> None:
+        self._schema = schema
+
+    def invoke(self, messages: list[BaseMessage] | str) -> SchemaT:
+        if isinstance(messages, str):
+            text = messages
+        else:
+            human_msgs = [m for m in messages if isinstance(m, HumanMessage)]
+            raw = human_msgs[-1].content if human_msgs else ""
+            text = raw if isinstance(raw, str) else str(raw)
+        return _offline_extract(self._schema, text)
+
+
+def _offline_extract(schema: type[SchemaT], text: str) -> SchemaT:
+    """Rule-based offline extraction strictly for deterministic tests/demos."""
+    from app.schemas import TripRequest
+
+    if schema is TripRequest:
+        data: dict[str, Any] = {}
+        dest_match = re.search(
+            r"\b(?:to|in|for|trip to|visit)\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)",
+            text,
+        )
+        if dest_match:
+            candidate = dest_match.group(1).strip()
+            if candidate.lower() not in {"india", "days", "day", "adults", "adult"}:
+                data["destination"] = candidate
+
+        dates = re.findall(r"\b(\d{4}-\d{2}-\d{2})\b", text)
+        if len(dates) >= 2:
+            data["start_date"] = dates[0]
+            data["end_date"] = dates[1]
+        elif len(dates) == 1:
+            data["start_date"] = dates[0]
+
+        adults_match = re.search(r"\b(\d+)\s+adults?\b", text, re.I)
+        if adults_match:
+            data["adults"] = int(adults_match.group(1))
+
+        children_match = re.search(r"\b(\d+)\s+child(?:ren)?\b", text, re.I)
+        if children_match:
+            data["children"] = int(children_match.group(1))
+
+        budget_match = re.search(
+            r"(?:budget(?:\s+of|\s+is)?\s*|within\s*)(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d{1,2})?)",
+            text,
+            re.I,
+        )
+        if budget_match:
+            data["budget"] = budget_match.group(1).replace(",", "")
+
+        cat_match = re.search(r"\b([1-5])[- ]?star\b", text, re.I)
+        if cat_match:
+            data["hotel_category"] = f"{cat_match.group(1)}-Star"
+
+        for vehicle in ("Tempo Traveller", "SUV", "Sedan", "Hatchback"):
+            if re.search(rf"\b{re.escape(vehicle)}\b", text, re.I):
+                data["transport_preference"] = vehicle
+                break
+
+        return schema.model_validate(data)
+
+    raise NotImplementedError(
+        f"OfflineLLM.with_structured_output does not implement schema '{schema.__name__}'."
+    )
 
 
 class OfflineLLM:
-    """Rule-based stand-in for an LLM. Good enough to test the wiring, not to ship."""
+    """Rule-based stand-in for an LLM. Good enough to test wiring, not to ship."""
 
-    def bind_tools(self, _tools):
+    is_offline: bool = True
+
+    def bind_tools(self, _tools: Any) -> OfflineLLM:
         return self
+
+    def with_structured_output(self, schema: type[SchemaT]) -> _OfflineStructuredRunnable:
+        return _OfflineStructuredRunnable(schema)
 
     def invoke(self, messages: list[BaseMessage]) -> AIMessage:
         last = messages[-1]
@@ -28,14 +112,28 @@ class OfflineLLM:
         sent = re.search(r"(?:send|message)\s+(\w+)\s*[:,-]\s*(.+)", text, re.I)
         if sent:
             return _call("send_message", {"to": sent.group(1), "text": sent.group(2).strip()})
-        return AIMessage(content="I can look up records ('find <name or city>') or send a message ('send <name>: <text>').")
+        return AIMessage(
+            content=(
+                "I can look up records ('find <name or city>') or send a message "
+                "('send <name>: <text>')."
+            )
+        )
 
 
-def _call(name: str, args: dict) -> AIMessage:
-    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": f"call_{uuid.uuid4().hex[:8]}"}])
+def _call(name: str, args: dict[str, Any]) -> AIMessage:
+    return AIMessage(
+        content="",
+        tool_calls=[{"name": name, "args": args, "id": f"call_{uuid.uuid4().hex[:8]}"}],
+    )
+
+
+def get_llm_mode() -> str:
+    """Return 'live' when LLM_MODEL is configured, otherwise 'offline'."""
+    return "live" if os.getenv("LLM_MODEL", "").strip() else "offline"
 
 
 def get_llm():
+    """Instantiate the configured chat model or fall back to OfflineLLM."""
     model = os.getenv("LLM_MODEL", "").strip()
     if not model:
         return OfflineLLM()
