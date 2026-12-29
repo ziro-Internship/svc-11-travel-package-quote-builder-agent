@@ -1,25 +1,200 @@
-"""The agent graph (Days 5, 9-11).
+"""The agent graphs (Days 5, 9-11).
 
-    START -> agent -> (tool call?) -> approval -> tools -> agent -> ... -> END
+Day 9 Plan-and-Execute Travel Quotation Graph (``build_travel_graph``):
 
-- agent:    the LLM reads the chat and either answers or asks for a tool.
-- approval: risky tools (NEEDS_APPROVAL) stop here until state["approved"] is True.
-- tools:    runs the tool and gives the result back to the agent.
+    START
+      -> parse_trip_request_node
+      -> validate_request_node
+         -> (missing info) clarification_node [interrupt] -> parse_trip_request_node
+         -> (valid) planner_node
+            -> executor_node (bounded loop)
+            -> validate_tool_results_node
+               -> (valid) finalize_itinerary_node
+                  -> calculate_price_node
+                  -> budget_validation_node
+                     -> (within budget) generate_pdf_node
+                        -> human_approval_node [interrupt]
+                           -> (approve) verify_approval_node
+                              -> send_quotation_node -> final_response_node -> END
+                           -> (revise) planner_node (new quote_version, approval invalidated)
+                           -> (reject) final_response_node -> END (no external action)
+                     -> (exceeded, retry left) planner_node
+                     -> (exceeded, max retries) error_handler_node -> final_response_node -> END
+               -> (missing rates, retry left) planner_node
+               -> (missing rates, max retries) error_handler_node -> final_response_node -> END
+
+Starter compatibility graph (``build_graph``) is preserved so existing starter
+graph/API tests remain unbroken.
+
+Checkpointing note:
+``MemorySaver`` stores checkpoints strictly in memory for development/testing
+and does not survive application restarts.
 """
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Callable
+
 from langchain_core.messages import AIMessage, SystemMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from app.llm import get_llm
+from app.nodes import _build_workflow_nodes
 from app.prompts import load_system_prompt
+from app.routing import (
+    route_after_budget_validation,
+    route_after_executor,
+    route_after_human_approval,
+    route_after_pdf,
+    route_after_send,
+    route_after_tool_validation,
+    route_after_validation,
+    route_after_verify_approval,
+)
 from app.state import AgentState
 from app.tools import NEEDS_APPROVAL, TOOLS
+from app.tools.messaging import ApprovalRegistry, DeliveryStore
 
 SYSTEM_PROMPT = load_system_prompt()
 
+TRAVEL_WORKFLOW_NODES: tuple[str, ...] = (
+    "parse_trip_request_node",
+    "validate_request_node",
+    "clarification_node",
+    "planner_node",
+    "executor_node",
+    "validate_tool_results_node",
+    "finalize_itinerary_node",
+    "calculate_price_node",
+    "budget_validation_node",
+    "generate_pdf_node",
+    "human_approval_node",
+    "verify_approval_node",
+    "send_quotation_node",
+    "final_response_node",
+    "error_handler_node",
+)
+
+
+def build_travel_graph(
+    llm: Any = None,
+    checkpointer: Any = None,
+    *,
+    data_dir: Path | str | None = None,
+    output_dir: Path | str | None = None,
+    approval_registry: ApprovalRegistry | None = None,
+    delivery_store: DeliveryStore | None = None,
+    messaging_provider: Callable[[str, Path, str], dict[str, Any]] | None = None,
+):
+    """Build and compile the Day 9 Plan-and-Execute Travel Quote Builder graph."""
+    nodes = _build_workflow_nodes(
+        llm=llm,
+        data_dir=data_dir,
+        output_dir=output_dir,
+        approval_registry=approval_registry,
+        delivery_store=delivery_store,
+        messaging_provider=messaging_provider,
+    )
+
+    g = StateGraph(AgentState)
+    for node_name in TRAVEL_WORKFLOW_NODES:
+        g.add_node(node_name, nodes[node_name])
+
+    # Entry & request validation
+    g.add_edge(START, "parse_trip_request_node")
+    g.add_edge("parse_trip_request_node", "validate_request_node")
+    g.add_conditional_edges(
+        "validate_request_node",
+        route_after_validation,
+        {
+            "planner_node": "planner_node",
+            "clarification_node": "clarification_node",
+            "error_handler_node": "error_handler_node",
+        },
+    )
+    g.add_edge("clarification_node", "parse_trip_request_node")
+
+    # Plan & execute loop
+    g.add_edge("planner_node", "executor_node")
+    g.add_conditional_edges(
+        "executor_node",
+        route_after_executor,
+        {
+            "executor_node": "executor_node",
+            "validate_tool_results_node": "validate_tool_results_node",
+            "error_handler_node": "error_handler_node",
+        },
+    )
+    g.add_conditional_edges(
+        "validate_tool_results_node",
+        route_after_tool_validation,
+        {
+            "finalize_itinerary_node": "finalize_itinerary_node",
+            "planner_node": "planner_node",
+            "error_handler_node": "error_handler_node",
+        },
+    )
+
+    # Itinerary, deterministic pricing & budget check
+    g.add_edge("finalize_itinerary_node", "calculate_price_node")
+    g.add_edge("calculate_price_node", "budget_validation_node")
+    g.add_conditional_edges(
+        "budget_validation_node",
+        route_after_budget_validation,
+        {
+            "generate_pdf_node": "generate_pdf_node",
+            "planner_node": "planner_node",
+            "error_handler_node": "error_handler_node",
+        },
+    )
+
+    # PDF generation & human approval interrupt
+    g.add_conditional_edges(
+        "generate_pdf_node",
+        route_after_pdf,
+        {
+            "human_approval_node": "human_approval_node",
+            "error_handler_node": "error_handler_node",
+        },
+    )
+    g.add_conditional_edges(
+        "human_approval_node",
+        route_after_human_approval,
+        {
+            "verify_approval_node": "verify_approval_node",
+            "planner_node": "planner_node",
+            "final_response_node": "final_response_node",
+            "error_handler_node": "error_handler_node",
+        },
+    )
+    g.add_conditional_edges(
+        "verify_approval_node",
+        route_after_verify_approval,
+        {
+            "send_quotation_node": "send_quotation_node",
+            "error_handler_node": "error_handler_node",
+        },
+    )
+    g.add_conditional_edges(
+        "send_quotation_node",
+        route_after_send,
+        {
+            "final_response_node": "final_response_node",
+            "error_handler_node": "error_handler_node",
+        },
+    )
+
+    # Error handling & terminal node
+    g.add_edge("error_handler_node", "final_response_node")
+    g.add_edge("final_response_node", END)
+
+    return g.compile(checkpointer=checkpointer if checkpointer is not None else MemorySaver())
+
 
 def build_graph(llm=None, checkpointer=None):
+    """Build the starter tool-calling compatibility graph (preserves Day 1-8 tests)."""
     model = (llm or get_llm()).bind_tools(TOOLS)
 
     def agent(state: AgentState):
@@ -53,21 +228,26 @@ def build_graph(llm=None, checkpointer=None):
 
 if __name__ == "__main__":
     from dotenv import load_dotenv
-    from langchain_core.messages import HumanMessage
+    from langgraph.types import Command
+
+    from app.state import create_initial_state
 
     load_dotenv()
-    graph = build_graph()
-    config = {"configurable": {"thread_id": "cli"}}
-    print("Type a message (Ctrl+C to stop).")
-    while True:
-        out = graph.invoke({"messages": [HumanMessage(content=input("> "))]}, config)
-        if out.get("pending_action"):
-            print(f"Needs your approval: {out['pending_action']}")
-            if input("Approve? (y/n) ").strip().lower() == "y":
-                graph.update_state(config, {"approved": True}, as_node="agent")
-                out = graph.invoke(None, config)
-            else:
-                graph.update_state(config, {"pending_action": None})
-                print("Okay, cancelled.")
-                continue
-        print(out["messages"][-1].content)
+    travel_graph = build_travel_graph()
+    config = {"configurable": {"thread_id": "cli-travel"}}
+    print("Travel Package Quote Builder Agent (Ctrl+C to stop).")
+    user_text = input("Describe your trip request > ").strip()
+    out = travel_graph.invoke(create_initial_state(user_text), config)
+    while out.get("__interrupt__"):
+        payload = out["__interrupt__"][0].value
+        print(f"\n[INTERRUPT] {payload.get('type')}: {payload.get('message') or payload.get('notice')}")
+        if payload.get("type") == "clarification_required":
+            answer = input("Your answer > ").strip()
+            out = travel_graph.invoke(Command(resume=answer), config)
+        elif payload.get("type") == "human_approval_required":
+            print(f"Quote {payload.get('quote_id')} v{payload.get('quote_version')} | PDF: {payload.get('pdf_path')}")
+            decision = input("Decision (approve/revise/reject) > ").strip().lower()
+            out = travel_graph.invoke(Command(resume={"decision": decision, "approved_by": "cli_reviewer"}), config)
+        else:
+            break
+    print(out.get("final_response") or out["messages"][-1].content)
