@@ -1,0 +1,61 @@
+transport_rate_id,vehicle_id,destination_id,vehicle_type,seating_capacity,rate_type,rate_per_day,rate_per_km,included_km_per_day,extra_km_rate,driver_allowance,ac_available,valid_from,valid_to,currency,rate_source,is_active
+TR001,VEH001,DST001,Sedan,4,Per Day,2500,,100,12,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR002,VEH002,DST001,SUV,6,Per Day,3500,,100,15,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR003,VEH003,DST001,Tempo Traveller,12,Per Day,5700,,150,22,500,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR004,VEH004,DST001,Sedan,4,Per Day,3000,,100,15,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR005,VEH005,DST001,SUV,6,Per Day,3500,,100,16,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR006,VEH006,DST001,Tempo Traveller,12,Per Day,6100,,150,23,500,False,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR007,VEH007,DST002,Sedan,4,Per Day,3200,,100,14,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR008,VEH008,DST002,SUV,6,Per Day,3900,,100,18,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR009,VEH009,DST002,Tempo Traveller,12,Per Day,5500,,150,21,500,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR010,VEH010,DST002,Sedan,4,Per Day,2500,,100,12,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR011,VEH011,DST002,SUV,6,Per Day,3700,,100,15,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR012,VEH012,DST002,Tempo Traveller,12,Per Day,7000,,150,24,500,False,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR013,VEH013,DST003,Sedan,4,Per Day,2500,,100,13,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR014,VEH014,DST003,SUV,6,Per Day,3200,,100,15,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR015,VEH015,DST003,Tempo Traveller,12,Per Day,7200,,150,20,500,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR016,VEH016,DST003,Sedan,4,Per Day,2500,,100,12,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR017,VEH017,DST003,SUV,6,Per Day,3200,,100,17,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR018,VEH018,DST003,Tempo Traveller,12,Per Day,5400,,150,24,500,False,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR019,VEH019,DST004,Sedan,4,Per Day,2500,,100,14,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR020,VEH020,DST004,SUV,6,Per Day,4200,,100,18,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR021,VEH021,DST004,Tempo Traveller,12,Per Day,5800,,150,24,500,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR022,VEH022,DST004,Sedan,4,Per Day,2400,,100,15,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR023,VEH023,DST004,SUV,6,Per Day,3500,,100,18,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR024,VEH024,DST004,Tempo Traveller,12,Per Day,6500,,150,21,500,False,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR025,VEH025,DST005,Sedan,4,Per Day,2300,,100,12,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR026,VEH026,DST005,SUV,6,Per Day,4200,,100,18,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR027,VEH027,DST005,Tempo Traveller,12,Per Day,6300,,150,23,500,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR028,VEH028,DST005,Sedan,4,Per Day,2800,,100,15,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR029,VEH029,DST005,SUV,6,Per Day,4500,,100,15,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR030,VEH030,DST005,Tempo Traveller,12,Per Day,7200,,150,25,500,False,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR031,VEH031,DST006,Sedan,4,Per Day,2300,,100,12,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR032,VEH032,DST006,SUV,6,Per Day,3800,,100,17,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR033,VEH033,DST006,Tempo Traveller,12,Per Day,5500,,150,21,500,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR034,VEH034,DST006,Sedan,4,Per Day,2500,,100,13,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR035,VEH035,DST006,SUV,6,Per Day,4000,,100,18,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR036,VEH036,DST006,Tempo Traveller,12,Per Day,5600,,150,23,500,False,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR037,VEH037,DST007,Sedan,4,Per Day,2400,,100,14,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR038,VEH038,DST007,SUV,6,Per Day,3900,,100,16,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR039,VEH039,DST007,Tempo Traveller,12,Per Day,5400,,150,23,500,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR040,VEH040,DST007,Sedan,4,Per Day,3000,,100,12,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR041,VEH041,DST007,SUV,6,Per Day,3200,,100,15,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR042,VEH042,DST007,Tempo Traveller,12,Per Day,5400,,150,21,500,False,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR043,VEH043,DST008,Sedan,4,Per Day,2400,,100,15,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR044,VEH044,DST008,SUV,6,Per Day,3900,,100,18,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR045,VEH045,DST008,Tempo Traveller,12,Per Day,5800,,150,23,500,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR046,VEH046,DST008,Sedan,4,Per Day,2200,,100,13,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR047,VEH047,DST008,SUV,6,Per Day,3800,,100,15,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR048,VEH048,DST008,Tempo Traveller,12,Per Day,6400,,150,22,500,False,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR049,VEH049,DST009,Sedan,4,Per Day,2900,,100,14,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR050,VEH050,DST009,SUV,6,Per Day,3800,,100,18,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR051,VEH051,DST009,Tempo Traveller,12,Per Day,5600,,150,21,500,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR052,VEH052,DST009,Sedan,4,Per Day,2600,,100,13,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR053,VEH053,DST009,SUV,6,Per Day,3200,,100,15,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR054,VEH054,DST009,Tempo Traveller,12,Per Day,6200,,150,20,500,False,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR055,VEH055,DST010,Sedan,4,Per Day,2200,,100,15,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR056,VEH056,DST010,SUV,6,Per Day,4000,,100,16,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR057,VEH057,DST010,Tempo Traveller,12,Per Day,5300,,150,24,500,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR058,VEH058,DST010,Sedan,4,Per Day,2300,,100,13,300,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR059,VEH059,DST010,SUV,6,Per Day,3300,,100,15,400,True,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+TR060,VEH060,DST010,Tempo Traveller,12,Per Day,5900,,150,23,500,False,2027-01-01,2027-12-31,INR,Synthetic Catalog,True

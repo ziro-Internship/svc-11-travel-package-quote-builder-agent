@@ -1,0 +1,81 @@
+attraction_id,destination_id,attraction_name,attraction_type,visit_duration_hours,entry_fee_adult,entry_fee_child,opening_time,closing_time,description,is_active
+ATT001,DST001,Tea Museum,Cultural,2,150,75,09:00,17:00,Synthetic entry describing tea-processing heritage and tasting exhibits.,True
+ATT002,DST001,Mattupetty Dam,Nature,2,50,25,09:30,17:00,Scenic reservoir surrounded by rolling hills with optional boating.,True
+ATT003,DST001,Eravikulam National Park,Wildlife,3,200,150,08:00,16:00,Mountain park noted for grasslands and guided viewpoint shuttles.,True
+ATT004,DST001,Top Station Viewpoint,Nature,2,40,20,06:00,18:00,Elevated ridge viewpoint overlooking valley clouds and tea slopes.,True
+ATT005,DST001,Echo Point,Nature,1.5,30,15,07:00,18:00,Lakeside viewpoint popular for short walks and scenic stops.,True
+ATT006,DST001,Kundala Lake,Nature,1.5,50,25,09:00,17:00,Quiet hill lake nestled amid eucalyptus groves and gardens.,True
+ATT007,DST001,Pothamedu Viewpoint,Nature,1,0,0,06:00,18:30,"Open hillside overlook showing coffee, tea, and cardamom estates.",True
+ATT008,DST001,Rose Garden Munnar,Leisure,1.5,60,30,09:00,17:00,Terraced flower garden showcasing seasonal blooms and spice plants.,True
+ATT009,DST002,Backwater Houseboat Cruise,Nature,3,500,250,09:00,17:30,Guided day cruise through palm-lined canals and village waterways.,True
+ATT010,DST002,Alappuzha Beach,Beach,2,0,0,06:00,19:00,Public coastal shoreline featuring sunset views and historic pier.,True
+ATT011,DST002,Marari Beach,Beach,2.5,0,0,06:00,19:00,Calm sandy stretch ideal for relaxed family walks.,True
+ATT012,DST002,Vembanad Lake Point,Nature,2,100,50,08:00,18:00,Expansive lagoon viewpoint offering tranquil water panoramas.,True
+ATT013,DST002,Pathiramanal Island,Wildlife,2,120,60,08:30,17:00,Small backwater island known for birdwatching and nature trails.,True
+ATT014,DST002,Revi Karunakaran Museum,Cultural,1.5,200,100,09:30,17:00,Private museum displaying decorative art and regional artifacts.,True
+ATT015,DST002,Alappuzha Lighthouse,Heritage,1,50,25,09:00,17:00,Historic coastal tower with panoramic sea and town views.,True
+ATT016,DST002,Punnamada Lake Promenade,Leisure,1.5,0,0,06:30,19:00,Lakeside walkway famed as the venue for seasonal boat races.,True
+ATT017,DST003,Baga Beach,Beach,3,0,0,06:00,20:00,"Popular coastal beach with cafés, water-front walks, and sunsets.",True
+ATT018,DST003,Calangute Beach,Beach,2.5,0,0,06:00,20:00,Expansive sandy beach suited for families and leisure visits.,True
+ATT019,DST003,Fort Aguada,Heritage,2,50,25,09:00,17:30,Seventeenth-century coastal fort overlooking the Arabian Sea.,True
+ATT020,DST003,Basilica of Bom Jesus,Heritage,1.5,0,0,09:00,18:30,Historic baroque church recognized for its architecture and museum.,True
+ATT021,DST003,Chapora Fort View,Heritage,1.5,0,0,08:00,18:00,Hilltop fort ruins offering wide views over coastal beaches.,True
+ATT022,DST003,Dona Paula Viewpoint,Leisure,1,50,25,08:00,19:00,Rocky promontory viewpoint where two rivers meet the sea.,True
+ATT023,DST003,Anjuna Flea Market,Cultural,2,0,0,09:00,18:00,"Open-air bazaar featuring local crafts, clothing, and souvenirs.",True
+ATT024,DST003,Mandovi River Cruise,Leisure,2,450,250,17:00,20:30,Evening boat excursion featuring regional music and riverfront sights.,True
+ATT025,DST004,Government Botanical Garden,Nature,2,100,50,07:00,18:30,"Terraced garden featuring exotic flora, lawns, and fossil tree exhibits.",True
+ATT026,DST004,Ooty Lake,Leisure,2,80,40,09:00,18:00,Artificial hill lake with pedal boating and shaded walkways.,True
+ATT027,DST004,Doddabetta Peak,Nature,2,40,20,08:00,18:00,Highest Nilgiri peak with telescope house and mountain panoramas.,True
+ATT028,DST004,Rose Garden Ooty,Nature,1.5,60,30,08:30,18:00,Colorful hillside garden hosting thousands of rose varieties.,True
+ATT029,DST004,Pykara Lake & Falls,Nature,2.5,70,35,08:30,17:30,Scenic waterfall and lake surrounded by pine forests.,True
+ATT030,DST004,Tea Factory & Museum Ooty,Cultural,1.5,100,50,09:00,18:00,Educational factory tour showcasing Nilgiri tea production.,True
+ATT031,DST004,Emerald Lake,Nature,2,0,0,07:00,17:30,Quiet lake encircled by rolling tea plantations and hills.,True
+ATT032,DST004,St. Stephen Church,Heritage,1,0,0,10:00,17:00,Historic wooden-beam hill church known for quiet surroundings.,True
+ATT033,DST005,Amber Fort,Heritage,3,150,75,08:00,17:30,"Hilltop Rajput fort featuring courtyards, mirror halls, and ramparts.",True
+ATT034,DST005,Hawa Mahal,Heritage,1,50,25,09:00,17:00,Iconic five-story sandstone facade with latticed jharokha windows.,True
+ATT035,DST005,City Palace Jaipur,Heritage,2.5,300,150,09:30,17:00,"Royal palace complex with museums, courtyards, and textiles.",True
+ATT036,DST005,Jantar Mantar,Heritage,1.5,100,50,09:00,17:00,Historic astronomical observatory housing stone sundials.,True
+ATT037,DST005,Nahargarh Fort,Heritage,2,80,40,10:00,17:30,Aravalli hilltop fort offering panoramic views over Jaipur city.,True
+ATT038,DST005,Jal Mahal Viewpoint,Leisure,1,0,0,06:00,19:00,Lakeside promenade overlooking the water palace pavilion.,True
+ATT039,DST005,Albert Hall Museum,Cultural,2,100,50,09:00,17:00,"State museum exhibiting pottery, armor, and regional art.",True
+ATT040,DST005,Johari Bazaar Walk,Cultural,2,0,0,10:30,20:00,"Traditional market street noted for textiles, crafts, and jewelry.",True
+ATT041,DST006,Hadimba Devi Temple,Cultural,1.5,0,0,08:00,18:00,Historic cedar-forest temple featuring distinctive wooden architecture.,True
+ATT042,DST006,Solang Valley,Nature,3,100,50,08:00,17:00,Alpine valley offering scenic ridge views and seasonal activities.,True
+ATT043,DST006,Mall Road Manali,Leisure,2,0,0,09:00,21:00,Central town promenade lined with local crafts and cafés.,True
+ATT044,DST006,Vashisht Hot Springs,Cultural,1.5,0,0,07:00,20:00,Hillside village known for natural thermal springs and stone temple.,True
+ATT045,DST006,Jogini Waterfall Trail,Nature,2.5,0,0,07:00,17:00,Guided forest walking trail leading to a scenic mountain cascade.,True
+ATT046,DST006,Manu Temple,Cultural,1,0,0,06:00,18:00,Quiet hillside shrine situated near old town lanes.,True
+ATT047,DST006,Van Vihar Park,Leisure,1.5,30,15,08:00,18:00,Deodar-shaded riverfront park with walking paths and benches.,True
+ATT048,DST006,Atal Tunnel North Portal View,Nature,2.5,0,0,08:00,16:30,High-altitude highway viewpoint showcasing dramatic mountain vistas.,True
+ATT049,DST007,Abbey Falls,Nature,1.5,50,25,09:00,17:00,Coffee-estate waterfall accessed via a short shaded pathway.,True
+ATT050,DST007,Raja's Seat,Leisure,1.5,40,20,06:00,19:00,Hilltop garden viewpoint popular for misty sunrise and sunset views.,True
+ATT051,DST007,Dubare Elephant Camp,Wildlife,2.5,150,75,08:30,16:00,Riverside nature camp focused on wildlife observation and education.,True
+ATT052,DST007,Namdroling Monastery,Cultural,2,0,0,09:00,18:00,Golden-roofed Tibetan monastery set amid peaceful gardens.,True
+ATT053,DST007,Talacauvery Viewpoint,Cultural,2,0,0,06:30,18:00,Scenic hilltop shrine overlooking mist-covered valleys.,True
+ATT054,DST007,Mandalpatti Viewpoint,Nature,2.5,80,40,07:00,17:00,High ridge viewpoint offering sweeping views of green hills.,True
+ATT055,DST007,Coffee Plantation Walk,Nature,2,200,100,08:00,17:00,Guided estate walk introducing coffee and spice cultivation.,True
+ATT056,DST007,Madikeri Fort & Museum,Heritage,1.5,30,15,10:00,17:30,Compact historic fort housing a small regional museum.,True
+ATT057,DST008,City Palace Udaipur,Heritage,3,350,175,09:30,17:30,Lakeside royal complex featuring ornate balconies and museums.,True
+ATT058,DST008,Lake Pichola Boat Ride,Leisure,2,450,225,09:00,18:00,Scenic lake cruise offering views of palaces and historic ghats.,True
+ATT059,DST008,Saheliyon-ki-Bari,Nature,1.5,50,25,09:00,19:00,Historic courtyard garden with marble fountains and lotus pools.,True
+ATT060,DST008,Jagdish Temple,Cultural,1,0,0,05:30,20:00,Carved stone temple situated near the old city palace entrance.,True
+ATT061,DST008,Fateh Sagar Lake,Leisure,2,0,0,06:00,20:00,Artificial lake promenade surrounded by hills and small cafés.,True
+ATT062,DST008,Sajjangarh Monsoon Palace,Heritage,2,150,75,09:00,18:00,Hilltop palace overlooking Udaipur lakes and Aravalli hills.,True
+ATT063,DST008,Bagore Ki Haveli,Cultural,1.5,100,50,09:30,17:30,Restored waterfront mansion displaying folk costumes and art.,True
+ATT064,DST008,Ahar Cenotaphs,Heritage,1.5,40,20,10:00,17:00,Historic marble memorial complex with quiet architectural walkways.,True
+ATT065,DST009,Tiger Hill Sunrise Point,Nature,2,60,30,04:00,09:00,Famous early-morning ridge viewpoint overlooking Himalayan peaks.,True
+ATT066,DST009,Batasia Loop,Heritage,1,50,25,06:00,18:00,Scenic spiral railway track and landscaped memorial garden.,True
+ATT067,DST009,Happy Valley Tea Estate,Cultural,2,150,75,08:00,16:30,High-elevation tea garden offering guided leaf-processing walks.,True
+ATT068,DST009,Padmaja Naidu Zoological Park,Wildlife,2.5,120,60,08:30,16:30,High-altitude conservation park featuring Himalayan wildlife.,True
+ATT069,DST009,Peace Pagoda Darjeeling,Cultural,1,0,0,05:00,19:00,Serene hillside monument offering panoramic valley views.,True
+ATT070,DST009,Himalayan Mountaineering Institute,Cultural,1.5,100,50,09:00,17:00,Museum documenting regional mountaineering history and equipment.,True
+ATT071,DST009,Darjeeling Ropeway View,Leisure,1.5,260,130,10:00,16:00,Cable-car ride overlooking lush terraced tea slopes.,True
+ATT072,DST009,Chowrasta Mall Promenade,Leisure,1.5,0,0,07:00,20:00,Historic town square surrounded by shops and mountain views.,True
+ATT073,DST010,Kodaikanal Lake,Leisure,2,60,30,07:00,18:00,Star-shaped hill lake offering walking paths and boating.,True
+ATT074,DST010,Coaker's Walk,Nature,1,30,15,07:00,19:00,Scenic cliffside walkway overlooking valleys and morning mist.,True
+ATT075,DST010,Bryant Park,Nature,1.5,50,25,09:00,18:00,Botanical park noted for colorful flower beds and glasshouse.,True
+ATT076,DST010,Pillar Rocks,Nature,1.5,30,15,09:00,16:00,Dramatic trio of granite rock pillars overlooking wooded cliffs.,True
+ATT077,DST010,Silver Cascade Falls,Nature,1,0,0,06:00,18:00,Roadside mountain waterfall surrounded by cool forest air.,True
+ATT078,DST010,Pine Forest Walk,Nature,1.5,20,10,08:00,17:30,Shaded hillside grove popular for photography and short walks.,True
+ATT079,DST010,Guna Caves Viewpoint,Nature,1.5,40,20,08:30,16:30,Viewing area overlooking gnarled tree roots and deep ravines.,True
+ATT080,DST010,Kurinji Andavar Temple,Cultural,1,0,0,07:00,19:00,Hilltop shrine offering distant views across mountain valleys.,True

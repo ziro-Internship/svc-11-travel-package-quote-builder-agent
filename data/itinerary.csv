@@ -1,0 +1,251 @@
+itinerary_id,quote_id,day_number,travel_date,destination_id,attraction_id,activity_sequence,activity_name,start_time,end_time,transport_required,notes
+IT001,QTE001,1,2027-01-10,DST001,,1,Arrival in Munnar and hotel check-in,12:00,16:00,True,"Check-in at Green Valley Demo Hotel (Deluxe, Breakfast)."
+IT002,QTE001,2,2027-01-11,DST001,ATT001,1,Tea Museum visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT003,QTE001,3,2027-01-12,DST001,ATT002,1,Mattupetty Dam visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT004,QTE001,4,2027-01-13,DST001,,1,Leisure and local exploration,10:30,16:00,True,"Flexible day for local markets, cafés, and relaxation."
+IT005,QTE001,5,2027-01-14,DST001,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT006,QTE002,1,2027-10-28,DST002,,1,Arrival in Alleppey and hotel check-in,12:00,16:00,True,"Check-in at Serene Retreat Demo Resort (Family, Room Only)."
+IT007,QTE002,2,2027-10-29,DST002,ATT013,1,Pathiramanal Island visit,10:00,13:00,True,Synthetic itinerary activity (Wildlife). Entry fees are synthetic test values.
+IT008,QTE002,3,2027-10-30,DST002,ATT016,1,Punnamada Lake Promenade visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT009,QTE002,4,2027-10-31,DST002,ATT010,1,Alappuzha Beach visit,10:00,13:00,True,Synthetic itinerary activity (Beach). Entry fees are synthetic test values.
+IT010,QTE002,5,2027-11-01,DST002,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT011,QTE003,1,2027-06-14,DST003,,1,Arrival in Goa and hotel check-in,12:00,16:00,True,"Check-in at Coastal Breeze Demo Hotel (Standard, Breakfast)."
+IT012,QTE003,2,2027-06-15,DST003,ATT017,1,Baga Beach visit,10:00,13:00,True,Synthetic itinerary activity (Beach). Entry fees are synthetic test values.
+IT013,QTE003,3,2027-06-16,DST003,ATT018,1,Calangute Beach visit,10:00,13:00,True,Synthetic itinerary activity (Beach). Entry fees are synthetic test values.
+IT014,QTE003,4,2027-06-17,DST003,ATT019,1,Fort Aguada visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT015,QTE003,5,2027-06-18,DST003,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT016,QTE004,1,2027-08-27,DST004,,1,Arrival in Ooty and hotel check-in,12:00,16:00,True,"Check-in at Heritage Courtyard Demo Hotel (Deluxe, Room Only)."
+IT017,QTE004,2,2027-08-28,DST004,ATT025,1,Government Botanical Garden visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT018,QTE004,3,2027-08-29,DST004,ATT026,1,Ooty Lake visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT019,QTE004,4,2027-08-30,DST004,ATT031,1,Emerald Lake visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT020,QTE004,5,2027-08-31,DST004,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT021,QTE005,1,2027-02-09,DST005,,1,Arrival in Jaipur and hotel check-in,12:00,16:00,True,"Check-in at Silver Mist Demo Lodge (Deluxe, Breakfast & Dinner)."
+IT022,QTE005,2,2027-02-10,DST005,ATT035,1,City Palace Jaipur visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT023,QTE005,3,2027-02-11,DST005,ATT038,1,Jal Mahal Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT024,QTE005,4,2027-02-12,DST005,ATT039,1,Albert Hall Museum visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT025,QTE005,5,2027-02-13,DST005,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT026,QTE006,1,2027-10-15,DST006,,1,Arrival in Manali and hotel check-in,12:00,16:00,True,"Check-in at Horizon Crest Demo Resort (Deluxe, Room Only)."
+IT027,QTE006,2,2027-10-16,DST006,ATT047,1,Van Vihar Park visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT028,QTE006,3,2027-10-17,DST006,ATT044,1,Vashisht Hot Springs visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT029,QTE006,4,2027-10-18,DST006,ATT048,1,Atal Tunnel North Portal View visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT030,QTE006,5,2027-10-19,DST006,,1,Hotel checkout and departure,09:00,12:00,True,Private Sedan drop to departure point.
+IT031,QTE007,1,2027-05-29,DST007,,1,Arrival in Coorg and hotel check-in,12:00,16:00,True,"Check-in at Serene Retreat Demo Resort (Deluxe, Breakfast & Dinner)."
+IT032,QTE007,2,2027-05-30,DST007,ATT053,1,Talacauvery Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT033,QTE007,3,2027-05-31,DST007,ATT054,1,Mandalpatti Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT034,QTE007,4,2027-06-01,DST007,ATT051,1,Dubare Elephant Camp visit,10:00,13:00,True,Synthetic itinerary activity (Wildlife). Entry fees are synthetic test values.
+IT035,QTE007,5,2027-06-02,DST007,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT036,QTE008,1,2027-01-31,DST008,,1,Arrival in Udaipur and hotel check-in,12:00,16:00,True,"Check-in at Serene Retreat Demo Hotel (Standard, Breakfast & Dinner)."
+IT037,QTE008,2,2027-02-01,DST008,ATT059,1,Saheliyon-ki-Bari visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT038,QTE008,3,2027-02-02,DST008,ATT058,1,Lake Pichola Boat Ride visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT039,QTE008,4,2027-02-03,DST008,ATT061,1,Fateh Sagar Lake visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT040,QTE008,5,2027-02-04,DST008,,1,Hotel checkout and departure,09:00,12:00,True,Private Sedan drop to departure point.
+IT041,QTE009,1,2027-03-28,DST009,,1,Arrival in Darjeeling and hotel check-in,12:00,16:00,True,"Check-in at Heritage Courtyard Demo Hotel (Standard, Room Only)."
+IT042,QTE009,2,2027-03-29,DST009,ATT072,1,Chowrasta Mall Promenade visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT043,QTE009,3,2027-03-30,DST009,ATT070,1,Himalayan Mountaineering Institute visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT044,QTE009,4,2027-03-31,DST009,ATT068,1,Padmaja Naidu Zoological Park visit,10:00,13:00,True,Synthetic itinerary activity (Wildlife). Entry fees are synthetic test values.
+IT045,QTE009,5,2027-04-01,DST009,,1,Hotel checkout and departure,09:00,12:00,True,Private Tempo Traveller drop to departure point.
+IT046,QTE010,1,2027-01-23,DST010,,1,Arrival in Kodaikanal and hotel check-in,12:00,16:00,True,"Check-in at Heritage Courtyard Demo Lodge (Deluxe, Breakfast & Dinner)."
+IT047,QTE010,2,2027-01-24,DST010,ATT077,1,Silver Cascade Falls visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT048,QTE010,3,2027-01-25,DST010,ATT074,1,Coaker's Walk visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT049,QTE010,4,2027-01-26,DST010,ATT080,1,Kurinji Andavar Temple visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT050,QTE010,5,2027-01-27,DST010,,1,Hotel checkout and departure,09:00,12:00,True,Private Sedan drop to departure point.
+IT051,QTE011,1,2027-07-07,DST001,,1,Arrival in Munnar and hotel check-in,12:00,16:00,True,"Check-in at Horizon Crest Demo Resort (Family, Breakfast & Dinner)."
+IT052,QTE011,2,2027-07-08,DST001,ATT002,1,Mattupetty Dam visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT053,QTE011,3,2027-07-09,DST001,ATT003,1,Eravikulam National Park visit,10:00,13:00,True,Synthetic itinerary activity (Wildlife). Entry fees are synthetic test values.
+IT054,QTE011,4,2027-07-10,DST001,ATT006,1,Kundala Lake visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT055,QTE011,5,2027-07-11,DST001,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT056,QTE012,1,2027-03-29,DST002,,1,Arrival in Alleppey and hotel check-in,12:00,16:00,True,"Check-in at Green Valley Demo Lodge (Deluxe, Breakfast & Dinner)."
+IT057,QTE012,2,2027-03-30,DST002,ATT009,1,Backwater Houseboat Cruise visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT058,QTE012,3,2027-03-31,DST002,ATT010,1,Alappuzha Beach visit,10:00,13:00,True,Synthetic itinerary activity (Beach). Entry fees are synthetic test values.
+IT059,QTE012,4,2027-04-01,DST002,ATT012,1,Vembanad Lake Point visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT060,QTE012,5,2027-04-02,DST002,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT061,QTE013,1,2027-03-01,DST003,,1,Arrival in Goa and hotel check-in,12:00,16:00,True,"Check-in at Coastal Breeze Demo Hotel (Standard, Breakfast)."
+IT062,QTE013,2,2027-03-02,DST003,ATT020,1,Basilica of Bom Jesus visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT063,QTE013,3,2027-03-03,DST003,ATT019,1,Fort Aguada visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT064,QTE013,4,2027-03-04,DST003,ATT018,1,Calangute Beach visit,10:00,13:00,True,Synthetic itinerary activity (Beach). Entry fees are synthetic test values.
+IT065,QTE013,5,2027-03-05,DST003,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT066,QTE014,1,2027-05-01,DST004,,1,Arrival in Ooty and hotel check-in,12:00,16:00,True,"Check-in at Emerald Heights Demo Resort (Family, Room Only)."
+IT067,QTE014,2,2027-05-02,DST004,ATT030,1,Tea Factory & Museum Ooty visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT068,QTE014,3,2027-05-03,DST004,ATT025,1,Government Botanical Garden visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT069,QTE014,4,2027-05-04,DST004,ATT031,1,Emerald Lake visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT070,QTE014,5,2027-05-05,DST004,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT071,QTE015,1,2027-05-27,DST005,,1,Arrival in Jaipur and hotel check-in,12:00,16:00,True,"Check-in at Coastal Breeze Demo Inn (Standard, Breakfast & Dinner)."
+IT072,QTE015,2,2027-05-28,DST005,ATT035,1,City Palace Jaipur visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT073,QTE015,3,2027-05-29,DST005,ATT034,1,Hawa Mahal visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT074,QTE015,4,2027-05-30,DST005,ATT036,1,Jantar Mantar visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT075,QTE015,5,2027-05-31,DST005,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT076,QTE016,1,2027-10-29,DST006,,1,Arrival in Manali and hotel check-in,12:00,16:00,True,"Check-in at Silver Mist Demo Inn (Standard, Breakfast)."
+IT077,QTE016,2,2027-10-30,DST006,ATT046,1,Manu Temple visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT078,QTE016,3,2027-10-31,DST006,ATT041,1,Hadimba Devi Temple visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT079,QTE016,4,2027-11-01,DST006,ATT044,1,Vashisht Hot Springs visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT080,QTE016,5,2027-11-02,DST006,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT081,QTE017,1,2027-09-23,DST007,,1,Arrival in Coorg and hotel check-in,12:00,16:00,True,"Check-in at Palm Grove Demo Lodge (Deluxe, Breakfast & Dinner)."
+IT082,QTE017,2,2027-09-24,DST007,ATT056,1,Madikeri Fort & Museum visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT083,QTE017,3,2027-09-25,DST007,ATT049,1,Abbey Falls visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT084,QTE017,4,2027-09-26,DST007,ATT051,1,Dubare Elephant Camp visit,10:00,13:00,True,Synthetic itinerary activity (Wildlife). Entry fees are synthetic test values.
+IT085,QTE017,5,2027-09-27,DST007,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT086,QTE018,1,2027-10-07,DST008,,1,Arrival in Udaipur and hotel check-in,12:00,16:00,True,"Check-in at Horizon Crest Demo Lodge (Deluxe, Breakfast)."
+IT087,QTE018,2,2027-10-08,DST008,ATT063,1,Bagore Ki Haveli visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT088,QTE018,3,2027-10-09,DST008,ATT059,1,Saheliyon-ki-Bari visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT089,QTE018,4,2027-10-10,DST008,ATT057,1,City Palace Udaipur visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT090,QTE018,5,2027-10-11,DST008,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT091,QTE019,1,2027-06-12,DST009,,1,Arrival in Darjeeling and hotel check-in,12:00,16:00,True,"Check-in at Green Valley Demo Suites (Family, Breakfast & Dinner)."
+IT092,QTE019,2,2027-06-13,DST009,ATT067,1,Happy Valley Tea Estate visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT093,QTE019,3,2027-06-14,DST009,ATT071,1,Darjeeling Ropeway View visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT094,QTE019,4,2027-06-15,DST009,ATT069,1,Peace Pagoda Darjeeling visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT095,QTE019,5,2027-06-16,DST009,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT096,QTE020,1,2027-07-18,DST010,,1,Arrival in Kodaikanal and hotel check-in,12:00,16:00,True,"Check-in at Serene Retreat Demo Inn (Standard, Room Only)."
+IT097,QTE020,2,2027-07-19,DST010,ATT074,1,Coaker's Walk visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT098,QTE020,3,2027-07-20,DST010,ATT076,1,Pillar Rocks visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT099,QTE020,4,2027-07-21,DST010,ATT073,1,Kodaikanal Lake visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT100,QTE020,5,2027-07-22,DST010,,1,Hotel checkout and departure,09:00,12:00,True,Private Sedan drop to departure point.
+IT101,QTE021,1,2027-10-28,DST001,,1,Arrival in Munnar and hotel check-in,12:00,16:00,True,"Check-in at Royal Orchid Demo Lodge (Standard, Room Only)."
+IT102,QTE021,2,2027-10-29,DST001,ATT002,1,Mattupetty Dam visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT103,QTE021,3,2027-10-30,DST001,ATT004,1,Top Station Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT104,QTE021,4,2027-10-31,DST001,ATT003,1,Eravikulam National Park visit,10:00,13:00,True,Synthetic itinerary activity (Wildlife). Entry fees are synthetic test values.
+IT105,QTE021,5,2027-11-01,DST001,,1,Hotel checkout and departure,09:00,12:00,True,Private Tempo Traveller drop to departure point.
+IT106,QTE022,1,2027-04-01,DST002,,1,Arrival in Alleppey and hotel check-in,12:00,16:00,True,"Check-in at Silver Mist Demo Suites (Family, Breakfast & Dinner)."
+IT107,QTE022,2,2027-04-02,DST002,ATT011,1,Marari Beach visit,10:00,13:00,True,Synthetic itinerary activity (Beach). Entry fees are synthetic test values.
+IT108,QTE022,3,2027-04-03,DST002,ATT009,1,Backwater Houseboat Cruise visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT109,QTE022,4,2027-04-04,DST002,ATT013,1,Pathiramanal Island visit,10:00,13:00,True,Synthetic itinerary activity (Wildlife). Entry fees are synthetic test values.
+IT110,QTE022,5,2027-04-05,DST002,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT111,QTE023,1,2027-04-30,DST003,,1,Arrival in Goa and hotel check-in,12:00,16:00,True,"Check-in at Palm Grove Demo Inn (Suite, Room Only)."
+IT112,QTE023,2,2027-05-01,DST003,ATT022,1,Dona Paula Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT113,QTE023,3,2027-05-02,DST003,ATT024,1,Mandovi River Cruise visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT114,QTE023,4,2027-05-03,DST003,ATT023,1,Anjuna Flea Market visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT115,QTE023,5,2027-05-04,DST003,,1,Hotel checkout and departure,09:00,12:00,True,Private Sedan drop to departure point.
+IT116,QTE024,1,2027-10-26,DST004,,1,Arrival in Ooty and hotel check-in,12:00,16:00,True,"Check-in at Royal Orchid Demo Resort (Deluxe, Breakfast)."
+IT117,QTE024,2,2027-10-27,DST004,ATT027,1,Doddabetta Peak visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT118,QTE024,3,2027-10-28,DST004,ATT032,1,St. Stephen Church visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT119,QTE024,4,2027-10-29,DST004,ATT026,1,Ooty Lake visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT120,QTE024,5,2027-10-30,DST004,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT121,QTE025,1,2027-08-10,DST005,,1,Arrival in Jaipur and hotel check-in,12:00,16:00,True,"Check-in at Coastal Breeze Demo Inn (Standard, Breakfast & Dinner)."
+IT122,QTE025,2,2027-08-11,DST005,ATT034,1,Hawa Mahal visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT123,QTE025,3,2027-08-12,DST005,ATT040,1,Johari Bazaar Walk visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT124,QTE025,4,2027-08-13,DST005,ATT038,1,Jal Mahal Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT125,QTE025,5,2027-08-14,DST005,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT126,QTE026,1,2027-03-08,DST006,,1,Arrival in Manali and hotel check-in,12:00,16:00,True,"Check-in at Green Valley Demo Hotel (Deluxe, Breakfast)."
+IT127,QTE026,2,2027-03-09,DST006,ATT046,1,Manu Temple visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT128,QTE026,3,2027-03-10,DST006,ATT047,1,Van Vihar Park visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT129,QTE026,4,2027-03-11,DST006,ATT048,1,Atal Tunnel North Portal View visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT130,QTE026,5,2027-03-12,DST006,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT131,QTE027,1,2027-10-12,DST007,,1,Arrival in Coorg and hotel check-in,12:00,16:00,True,"Check-in at Serene Retreat Demo Resort (Deluxe, Breakfast & Dinner)."
+IT132,QTE027,2,2027-10-13,DST007,ATT050,1,Raja's Seat visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT133,QTE027,3,2027-10-14,DST007,ATT052,1,Namdroling Monastery visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT134,QTE027,4,2027-10-15,DST007,ATT055,1,Coffee Plantation Walk visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT135,QTE027,5,2027-10-16,DST007,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT136,QTE028,1,2027-09-28,DST008,,1,Arrival in Udaipur and hotel check-in,12:00,16:00,True,"Check-in at Mountain View Demo Lodge (Standard, Breakfast & Dinner)."
+IT137,QTE028,2,2027-09-29,DST008,ATT062,1,Sajjangarh Monsoon Palace visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT138,QTE028,3,2027-09-30,DST008,ATT061,1,Fateh Sagar Lake visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT139,QTE028,4,2027-10-01,DST008,ATT057,1,City Palace Udaipur visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT140,QTE028,5,2027-10-02,DST008,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT141,QTE029,1,2027-06-17,DST009,,1,Arrival in Darjeeling and hotel check-in,12:00,16:00,True,"Check-in at Serene Retreat Demo Lodge (Deluxe, Room Only)."
+IT142,QTE029,2,2027-06-18,DST009,ATT065,1,Tiger Hill Sunrise Point visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT143,QTE029,3,2027-06-19,DST009,ATT072,1,Chowrasta Mall Promenade visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT144,QTE029,4,2027-06-20,DST009,ATT067,1,Happy Valley Tea Estate visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT145,QTE029,5,2027-06-21,DST009,,1,Hotel checkout and departure,09:00,12:00,True,Private Tempo Traveller drop to departure point.
+IT146,QTE030,1,2027-08-05,DST010,,1,Arrival in Kodaikanal and hotel check-in,12:00,16:00,True,"Check-in at Green Valley Demo Resort (Deluxe, Room Only)."
+IT147,QTE030,2,2027-08-06,DST010,ATT079,1,Guna Caves Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT148,QTE030,3,2027-08-07,DST010,ATT076,1,Pillar Rocks visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT149,QTE030,4,2027-08-08,DST010,ATT077,1,Silver Cascade Falls visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT150,QTE030,5,2027-08-09,DST010,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT151,QTE031,1,2027-10-31,DST001,,1,Arrival in Munnar and hotel check-in,12:00,16:00,True,"Check-in at Green Valley Demo Hotel (Deluxe, Breakfast)."
+IT152,QTE031,2,2027-11-01,DST001,ATT004,1,Top Station Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT153,QTE031,3,2027-11-02,DST001,ATT003,1,Eravikulam National Park visit,10:00,13:00,True,Synthetic itinerary activity (Wildlife). Entry fees are synthetic test values.
+IT154,QTE031,4,2027-11-03,DST001,ATT005,1,Echo Point visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT155,QTE031,5,2027-11-04,DST001,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT156,QTE032,1,2027-10-11,DST002,,1,Arrival in Alleppey and hotel check-in,12:00,16:00,True,"Check-in at Royal Orchid Demo Inn (Suite, Breakfast & Dinner)."
+IT157,QTE032,2,2027-10-12,DST002,ATT016,1,Punnamada Lake Promenade visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT158,QTE032,3,2027-10-13,DST002,ATT009,1,Backwater Houseboat Cruise visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT159,QTE032,4,2027-10-14,DST002,ATT011,1,Marari Beach visit,10:00,13:00,True,Synthetic itinerary activity (Beach). Entry fees are synthetic test values.
+IT160,QTE032,5,2027-10-15,DST002,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT161,QTE033,1,2027-06-26,DST003,,1,Arrival in Goa and hotel check-in,12:00,16:00,True,"Check-in at Palm Grove Demo Inn (Suite, Room Only)."
+IT162,QTE033,2,2027-06-27,DST003,ATT020,1,Basilica of Bom Jesus visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT163,QTE033,3,2027-06-28,DST003,ATT022,1,Dona Paula Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT164,QTE033,4,2027-06-29,DST003,ATT024,1,Mandovi River Cruise visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT165,QTE033,5,2027-06-30,DST003,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT166,QTE034,1,2027-08-12,DST004,,1,Arrival in Ooty and hotel check-in,12:00,16:00,True,"Check-in at Horizon Crest Demo Inn (Suite, Room Only)."
+IT167,QTE034,2,2027-08-13,DST004,ATT030,1,Tea Factory & Museum Ooty visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT168,QTE034,3,2027-08-14,DST004,ATT027,1,Doddabetta Peak visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT169,QTE034,4,2027-08-15,DST004,ATT028,1,Rose Garden Ooty visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT170,QTE034,5,2027-08-16,DST004,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT171,QTE035,1,2027-06-21,DST005,,1,Arrival in Jaipur and hotel check-in,12:00,16:00,True,"Check-in at Heritage Courtyard Demo Lodge (Standard, Room Only)."
+IT172,QTE035,2,2027-06-22,DST005,ATT038,1,Jal Mahal Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT173,QTE035,3,2027-06-23,DST005,ATT033,1,Amber Fort visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT174,QTE035,4,2027-06-24,DST005,ATT035,1,City Palace Jaipur visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT175,QTE035,5,2027-06-25,DST005,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT176,QTE036,1,2027-10-08,DST006,,1,Arrival in Manali and hotel check-in,12:00,16:00,True,"Check-in at Silver Mist Demo Inn (Standard, Breakfast)."
+IT177,QTE036,2,2027-10-09,DST006,ATT045,1,Jogini Waterfall Trail visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT178,QTE036,3,2027-10-10,DST006,ATT043,1,Mall Road Manali visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT179,QTE036,4,2027-10-11,DST006,ATT046,1,Manu Temple visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT180,QTE036,5,2027-10-12,DST006,,1,Hotel checkout and departure,09:00,12:00,True,Private Sedan drop to departure point.
+IT181,QTE037,1,2027-01-15,DST007,,1,Arrival in Coorg and hotel check-in,12:00,16:00,True,"Check-in at Emerald Heights Demo Inn (Suite, Breakfast & Dinner)."
+IT182,QTE037,2,2027-01-16,DST007,ATT050,1,Raja's Seat visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT183,QTE037,3,2027-01-17,DST007,ATT053,1,Talacauvery Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT184,QTE037,4,2027-01-18,DST007,ATT054,1,Mandalpatti Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT185,QTE037,5,2027-01-19,DST007,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT186,QTE038,1,2027-05-16,DST008,,1,Arrival in Udaipur and hotel check-in,12:00,16:00,True,"Check-in at Coastal Breeze Demo Hotel (Deluxe, Breakfast & Dinner)."
+IT187,QTE038,2,2027-05-17,DST008,ATT063,1,Bagore Ki Haveli visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT188,QTE038,3,2027-05-18,DST008,ATT058,1,Lake Pichola Boat Ride visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT189,QTE038,4,2027-05-19,DST008,ATT061,1,Fateh Sagar Lake visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT190,QTE038,5,2027-05-20,DST008,,1,Hotel checkout and departure,09:00,12:00,True,Private Sedan drop to departure point.
+IT191,QTE039,1,2027-01-18,DST009,,1,Arrival in Darjeeling and hotel check-in,12:00,16:00,True,"Check-in at Silver Mist Demo Hotel (Deluxe, Breakfast & Dinner)."
+IT192,QTE039,2,2027-01-19,DST009,ATT070,1,Himalayan Mountaineering Institute visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT193,QTE039,3,2027-01-20,DST009,ATT071,1,Darjeeling Ropeway View visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT194,QTE039,4,2027-01-21,DST009,ATT066,1,Batasia Loop visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT195,QTE039,5,2027-01-22,DST009,,1,Hotel checkout and departure,09:00,12:00,True,Private Tempo Traveller drop to departure point.
+IT196,QTE040,1,2027-06-08,DST010,,1,Arrival in Kodaikanal and hotel check-in,12:00,16:00,True,"Check-in at Emerald Heights Demo Hotel (Standard, Breakfast)."
+IT197,QTE040,2,2027-06-09,DST010,ATT078,1,Pine Forest Walk visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT198,QTE040,3,2027-06-10,DST010,ATT073,1,Kodaikanal Lake visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT199,QTE040,4,2027-06-11,DST010,ATT075,1,Bryant Park visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT200,QTE040,5,2027-06-12,DST010,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT201,QTE041,1,2027-06-28,DST001,,1,Arrival in Munnar and hotel check-in,12:00,16:00,True,"Check-in at Silver Mist Demo Inn (Suite, Breakfast & Dinner)."
+IT202,QTE041,2,2027-06-29,DST001,ATT006,1,Kundala Lake visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT203,QTE041,3,2027-06-30,DST001,ATT007,1,Pothamedu Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT204,QTE041,4,2027-07-01,DST001,ATT004,1,Top Station Viewpoint visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT205,QTE041,5,2027-07-02,DST001,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT206,QTE042,1,2027-04-05,DST002,,1,Arrival in Alleppey and hotel check-in,12:00,16:00,True,"Check-in at Silver Mist Demo Suites (Family, Breakfast & Dinner)."
+IT207,QTE042,2,2027-04-06,DST002,ATT011,1,Marari Beach visit,10:00,13:00,True,Synthetic itinerary activity (Beach). Entry fees are synthetic test values.
+IT208,QTE042,3,2027-04-07,DST002,ATT009,1,Backwater Houseboat Cruise visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT209,QTE042,4,2027-04-08,DST002,ATT016,1,Punnamada Lake Promenade visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT210,QTE042,5,2027-04-09,DST002,,1,Hotel checkout and departure,09:00,12:00,True,Private Tempo Traveller drop to departure point.
+IT211,QTE043,1,2027-11-04,DST003,,1,Arrival in Goa and hotel check-in,12:00,16:00,True,"Check-in at Coastal Breeze Demo Hotel (Standard, Breakfast)."
+IT212,QTE043,2,2027-11-05,DST003,ATT019,1,Fort Aguada visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT213,QTE043,3,2027-11-06,DST003,ATT021,1,Chapora Fort View visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT214,QTE043,4,2027-11-07,DST003,ATT020,1,Basilica of Bom Jesus visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT215,QTE043,5,2027-11-08,DST003,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT216,QTE044,1,2027-11-13,DST004,,1,Arrival in Ooty and hotel check-in,12:00,16:00,True,"Check-in at Royal Orchid Demo Resort (Deluxe, Breakfast)."
+IT217,QTE044,2,2027-11-14,DST004,ATT027,1,Doddabetta Peak visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT218,QTE044,3,2027-11-15,DST004,ATT030,1,Tea Factory & Museum Ooty visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT219,QTE044,4,2027-11-16,DST004,ATT028,1,Rose Garden Ooty visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT220,QTE044,5,2027-11-17,DST004,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT221,QTE045,1,2027-05-17,DST005,,1,Arrival in Jaipur and hotel check-in,12:00,16:00,True,"Check-in at Emerald Heights Demo Hotel (Deluxe, Breakfast & Dinner)."
+IT222,QTE045,2,2027-05-18,DST005,ATT036,1,Jantar Mantar visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT223,QTE045,3,2027-05-19,DST005,ATT040,1,Johari Bazaar Walk visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT224,QTE045,4,2027-05-20,DST005,ATT037,1,Nahargarh Fort visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT225,QTE045,5,2027-05-21,DST005,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT226,QTE046,1,2027-05-08,DST006,,1,Arrival in Manali and hotel check-in,12:00,16:00,True,"Check-in at Royal Orchid Demo Lodge (Deluxe, Breakfast)."
+IT227,QTE046,2,2027-05-09,DST006,ATT044,1,Vashisht Hot Springs visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT228,QTE046,3,2027-05-10,DST006,ATT043,1,Mall Road Manali visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT229,QTE046,4,2027-05-11,DST006,ATT048,1,Atal Tunnel North Portal View visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT230,QTE046,5,2027-05-12,DST006,,1,Hotel checkout and departure,09:00,12:00,True,Private Tempo Traveller drop to departure point.
+IT231,QTE047,1,2027-01-13,DST007,,1,Arrival in Coorg and hotel check-in,12:00,16:00,True,"Check-in at Green Valley Demo Lodge (Standard, Breakfast)."
+IT232,QTE047,2,2027-01-14,DST007,ATT056,1,Madikeri Fort & Museum visit,10:00,13:00,True,Synthetic itinerary activity (Heritage). Entry fees are synthetic test values.
+IT233,QTE047,3,2027-01-15,DST007,ATT055,1,Coffee Plantation Walk visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT234,QTE047,4,2027-01-16,DST007,ATT051,1,Dubare Elephant Camp visit,10:00,13:00,True,Synthetic itinerary activity (Wildlife). Entry fees are synthetic test values.
+IT235,QTE047,5,2027-01-17,DST007,,1,Hotel checkout and departure,09:00,12:00,True,Private Sedan drop to departure point.
+IT236,QTE048,1,2027-10-03,DST008,,1,Arrival in Udaipur and hotel check-in,12:00,16:00,True,"Check-in at Palm Grove Demo Inn (Standard, Breakfast)."
+IT237,QTE048,2,2027-10-04,DST008,ATT059,1,Saheliyon-ki-Bari visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT238,QTE048,3,2027-10-05,DST008,ATT063,1,Bagore Ki Haveli visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT239,QTE048,4,2027-10-06,DST008,ATT058,1,Lake Pichola Boat Ride visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT240,QTE048,5,2027-10-07,DST008,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT241,QTE049,1,2027-05-13,DST009,,1,Arrival in Darjeeling and hotel check-in,12:00,16:00,True,"Check-in at Mountain View Demo Inn (Suite, Breakfast & Dinner)."
+IT242,QTE049,2,2027-05-14,DST009,ATT065,1,Tiger Hill Sunrise Point visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT243,QTE049,3,2027-05-15,DST009,ATT070,1,Himalayan Mountaineering Institute visit,10:00,13:00,True,Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.
+IT244,QTE049,4,2027-05-16,DST009,ATT068,1,Padmaja Naidu Zoological Park visit,10:00,13:00,True,Synthetic itinerary activity (Wildlife). Entry fees are synthetic test values.
+IT245,QTE049,5,2027-05-17,DST009,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.
+IT246,QTE050,1,2027-04-25,DST010,,1,Arrival in Kodaikanal and hotel check-in,12:00,16:00,True,"Check-in at Serene Retreat Demo Inn (Standard, Room Only)."
+IT247,QTE050,2,2027-04-26,DST010,ATT074,1,Coaker's Walk visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT248,QTE050,3,2027-04-27,DST010,ATT075,1,Bryant Park visit,10:00,13:00,True,Synthetic itinerary activity (Nature). Entry fees are synthetic test values.
+IT249,QTE050,4,2027-04-28,DST010,ATT073,1,Kodaikanal Lake visit,10:00,13:00,True,Synthetic itinerary activity (Leisure). Entry fees are synthetic test values.
+IT250,QTE050,5,2027-04-29,DST010,,1,Hotel checkout and departure,09:00,12:00,True,Private SUV drop to departure point.

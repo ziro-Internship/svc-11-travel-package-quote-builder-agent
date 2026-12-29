@@ -1,0 +1,31 @@
+{
+  "generated_at_utc": "2026-12-29T09:14:34.297021+00:00",
+  "python_version": "3.12.2",
+  "faker_version": "40.83.0",
+  "faker_locale": "en_IN",
+  "random_seed": 42,
+  "llm_mode": "live",
+  "llm_provider": "google_genai",
+  "llm_model": "google_genai:gemini-3.5-flash-lite",
+  "llm_temperature_configured": 0,
+  "llm_limit": 10,
+  "llm_attempted": 10,
+  "llm_succeeded": 10,
+  "llm_failed": 0,
+  "template_fallback_count": 90,
+  "record_counts": {
+    "destinations": 10,
+    "trip_requests": 100,
+    "hotel_rates": 100,
+    "transport_rates": 60,
+    "sightseeing": 80,
+    "pricing_rules": 5,
+    "quotations": 50,
+    "itinerary": 250
+  },
+  "total_records": 655,
+  "prompts": {
+    "system_prompt": "You generate realistic, concise synthetic customer travel enquiries for an Indian travel agency test dataset. Write strictly in plain English (1 to 2 sentences). Preserve every provided structured attribute verbatim (destination, traveller counts, start_date, end_date, duration_days, hotel_category, transport_preference, and budget in INR). Do not invent prices, discounts, phone numbers, email addresses, or extra travellers. Do not use markdown or bullet points.",
+    "user_prompt_template": "Write a natural-language travel enquiry from a fictional Indian customer matching these exact attributes:\n- Destination: {destination_name} ({state})\n- Start Date: {start_date}\n- End Date: {end_date}\n- Duration: {duration_days} days / {nights} nights\n- Adults: {adults}\n- Children: {children}\n- Budget: INR {budget}\n- Hotel Category: {hotel_category}\n- Transport Preference: {transport_preference}\n- Special Requirements: {special_requirements}\nOutput only the enquiry text."
+  }
+}

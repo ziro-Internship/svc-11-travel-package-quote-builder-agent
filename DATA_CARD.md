@@ -1,49 +1,525 @@
+# Synthetic Data Card – Travel Package Quote Builder Agent
 
-Continuing my Agentic AI Internship journey, today I focused on transforming the previously designed data schemas into realistic synthetic datasets for my AI agent.
+> **Project:** SVC-11 – Travel Package Quote Builder Agent  
+> **Internship:** Ziro.digital – 20-Day Agentic AI Internship (Day 4 Resubmission)  
 
-**Project: SVC-11 – Travel Package Quote Builder Agent**
+## 1. Dataset Overview
 
-Building a reliable AI agent requires high-quality data that reflects real-world business scenarios. Synthetic data helps simulate these scenarios while protecting customer privacy and enabling effective development and testing.
+This technical data card documents the **8 interconnected synthetic CSV datasets** generated for the **SVC-11 Travel Package Quote Builder Agent**. The datasets live inside `data/` and conform strictly to `DATA_SCHEMA.md` and `app/tools/database_lookup.py` (`APPROVED_DATASETS`).
 
-**What I worked on today:**
+- **Total datasets:** 8 CSV files (plus 1 machine-readable provenance file, `data/generation_metadata.json`, and 1 legacy starter fixture, `data/sample.json`, retained untouched for compatibility).
+- **Total synthetic CSV records:** **655** (excluding CSV header rows).
+- **Currency:** Indian Rupees (`INR`). Human-readable examples in this document display `₹`; machine-readable CSV monetary fields store plain numeric values (e.g., `2500`, `46546.50`) with an explicit `currency` column (`INR`).
+- **Generation pipeline:** `scripts/generate_data.py` combining **Python 3.12.2**, **Faker 40.83.0 (`en_IN`)** with seed `42`, **live Gemini LLM (`google_genai:gemini-3.5-flash-lite`)** for a controlled subset of natural-language enquiries (with deterministic template fallback), and **deterministic Decimal pricing** via `app.tools.price_calculator.calc_package_price_data`.
+- **Validation suite:** `scripts/validate_data.py` (**23/23 checks PASS, 0 violations**).
 
-✅ Developed a synthetic data generation workflow using Python and Faker.
+---
 
-✅ Incorporated Indian travel destinations, fictional Indian customer names, and realistic pricing in Indian rupees (₹).
+## 2. Dataset Purpose
 
-✅ Designed LLM-based natural language generation for customer travel enquiries and destination descriptions.
+The synthetic datasets provide a safe, reproducible, privacy-preserving data foundation for:
 
-✅ Worked on eight interconnected datasets with a target of 655 synthetic records.
+- Parsing natural-language Indian customer travel enquiries into structured `TripRequest` objects.
+- Searching active hotel accommodation rates (`search_hotel_rates`) and ground transport rates (`search_transport_rates`).
+- Retrieving destination-specific sightseeing information (`get_sightseeing_info`).
+- Building day-wise travel itineraries grounded in catalog `attraction_id` values.
+- Calculating deterministic package prices, agency markup, and 5% GST (`calc_package_price`).
+- Generating demonstration PDF quotations and exercising human-in-the-loop approval and delivery workflows.
 
-✅ Established data validation checks for primary keys, foreign keys, missing values, duplicates, and data consistency.
+---
 
-✅ Applied deterministic pricing logic for accommodation, transportation, sightseeing, agency markup, and GST.
+## 3. Dataset Inventory and Record Counts
 
-✅ Prepared `DATA_CARD.md` documentation covering data generation methodology, quality validation, privacy, intended usage, and limitations.
+Programmatically verified record counts (header rows excluded):
 
-**Eight key datasets:**
+| File Name | Dataset Purpose | Target Rows | Actual Rows | Columns | Primary Key | Foreign Keys | Format | Generation Source | Missing Cells (Nullable) | Duplicate PKs |
+|---|---|---:|---:|---:|---|---|---|---|---:|---:|
+| `destinations.csv` | Indian destination master catalog | 10 | **10** | 9 | `destination_id` | None | CSV (UTF-8) | Controlled Python catalog | 0 | 0 |
+| `trip_requests.csv` | Synthetic customer enquiries & requirements | 100 | **100** | 17 | `request_id` | `destination_id` | CSV (UTF-8) | Faker (`en_IN`) + controlled random + live Gemini LLM (10) / template fallback (90) | 0 | 0 |
+| `hotel_rates.csv` | Synthetic hotel accommodation rate catalog | 100 | **100** | 14 | `hotel_rate_id` | `destination_id` | CSV (UTF-8) | Controlled Python ranges (`seed=42`) | 0 | 0 |
+| `transport_rates.csv` | Vehicle categories & synthetic cab rates | 60 | **60** | 17 | `transport_rate_id` | `destination_id` | CSV (UTF-8) | Controlled Python ranges (`seed=42`) | 60 (`rate_per_km` only — all rows are `Per Day`) | 0 |
+| `sightseeing.csv` | Synthetic tourist attractions & entry fees | 80 | **80** | 11 | `attraction_id` | `destination_id` | CSV (UTF-8) | Controlled Python catalog | 0 | 0 |
+| `pricing_rules.csv` | Client-specific markup & GST rules | 5 | **5** | 11 | `rule_id` | None | CSV (UTF-8) | Controlled Python config | 0 | 0 |
+| `quotations.csv` | Priced quotations & approval metadata | 50 | **50** | 23 | `quote_id` | `request_id`, `hotel_rate_id`, `transport_rate_id`, `rule_id` | CSV (UTF-8) | Deterministic `calc_package_price_data` | 160 (nullable approval/PDF/delivery fields on non-sent quotes) | 0 |
+| `itinerary.csv` | Day-wise travel activities per quotation | 250 | **250** | 12 | `itinerary_id` | `quote_id`, `destination_id`, `attraction_id` (nullable) | CSV (UTF-8) | Controlled Python assembly | 101 (arrival, departure & leisure days have no `attraction_id`) | 0 |
+| **Total** | **8 interconnected datasets** | **655** | **655** | — | — | — | CSV (UTF-8) | — | **321 (all in nullable cols)** | **0** |
 
-- Destinations
-- Customer Trip Requests
-- Hotel Rates
-- Transportation Rates
-- Sightseeing Information
-- Pricing Rules
-- Quotations
-- Day-wise Itineraries
+**Note on original targets vs. actual counts:** All 8 CSV datasets match the original target total of **655 records** exactly. During initial Day 4 inspection, `data/` contained only the starter `data/sample.json` (50 rows) and `data/README.md`; the 8 CSV datasets were subsequently generated by replacing the starter `scripts/generate_data.py` with the full schema-aligned generator. `data/sample.json` is preserved untouched as a legacy starter fixture.
 
-**Key Learning of the Day:**
+---
 
-Synthetic data generation is not just about creating random records. It involves understanding business requirements, maintaining relationships between datasets, and ensuring that generated data follows real-world business rules.
+## 4. Table Schemas and Field Definitions
 
-Today's work helped me understand how Python, Faker, and LLMs can work together to create meaningful synthetic data for AI agent development.
+Every schema below matches the actual CSV headers in `data/*.csv`, `DATA_SCHEMA.md`, and `app/tools/database_lookup.py` (`APPROVED_DATASETS`).
 
-I also learned the importance of separating LLM-generated content from deterministic financial calculations to improve accuracy, consistency, and reliability.
+### 4.1 `destinations.csv` (Primary Key: `destination_id`)
 
-**AI plans. Python calculates. Humans approve.**
+| Field name | Data type | Description | Required/Optional | Constraints | Example value |
+|---|---|---|---|---|---|
+| `destination_id` | String | Unique destination identifier | Required | PK, unique, pattern `DST###` | `DST001` |
+| `destination_name` | String | Destination display name | Required | Non-empty | `Munnar` |
+| `state` | String | Indian state or union territory | Required | Non-empty | `Kerala` |
+| `country` | String | Country name | Required | `India` | `India` |
+| `destination_type` | String | Travel category | Required | `Hill Station`, `Backwaters`, `Beach`, `Heritage` | `Hill Station` |
+| `recommended_days` | Integer | Suggested trip duration in days | Required | >= 1 | `3` |
+| `best_season` | String | Recommended travel window | Required | Non-empty | `Sep-Mar` |
+| `description` | Text | Short destination summary | Required | Non-empty, synthetic | `Tea plantations, misty hills, dams, and scenic viewpoints in the Western Ghats.` |
+| `is_active` | Boolean | Whether destination is enabled | Required | `True` / `False` | `True` |
 
-Looking forward to Day 5, where I will continue developing the core components of the Travel Package Quote Builder Agent.
+### 4.2 `trip_requests.csv` (Primary Key: `request_id`, FK: `destination_id`)
 
-Thank you, Ziro.digital and SocialPrachar, for this valuable learning opportunity.
+| Field name | Data type | Description | Required/Optional | Constraints | Example value |
+|---|---|---|---|---|---|
+| `request_id` | String | Unique customer request ID | Required | PK, unique, pattern `REQ###` | `REQ001` |
+| `customer_id` | String | Synthetic customer identifier | Required | Pattern `CUST###` | `CUST001` |
+| `customer_name` | String | Fictional Indian customer name | Required | Generated via `Faker("en_IN").name()` | `Aryan Maharaj` |
+| `raw_request` | Text | Natural-language travel enquiry | Required | Must preserve destination, dates & budget | `We are a group of 4 adults looking to book a 5 days and 4 nights trip to Munnar (Kerala) from 2027-01-10 to 2027-01-14 with a budget of INR 60000...` |
+| `destination_id` | String | Requested destination reference | Required | FK → `destinations.destination_id` | `DST001` |
+| `start_date` | Date | Trip start date | Required | ISO `YYYY-MM-DD`, `<= end_date` | `2027-01-10` |
+| `end_date` | Date | Trip end date | Required | ISO `YYYY-MM-DD`, `>= start_date` | `2027-01-14` |
+| `duration_days` | Integer | Total travel days | Required | `nights + 1` | `5` |
+| `nights` | Integer | Accommodation nights | Required | `(end_date - start_date).days` | `4` |
+| `adults` | Integer | Number of adult travellers | Required | >= 1 | `4` |
+| `children` | Integer | Number of child travellers | Required | >= 0 | `0` |
+| `budget` | Decimal | Total customer budget (INR) | Required | Positive numeric INR | `60000` |
+| `hotel_category` | String | Preferred hotel star rating | Required | `3-Star`, `4-Star`, `5-Star` | `3-Star` |
+| `transport_preference` | String | Preferred vehicle type | Required | `Sedan`, `SUV`, `Tempo Traveller` | `SUV` |
+| `special_requirements` | Text | Additional customer preferences | Required | Non-empty | `Breakfast included` |
+| `request_status` | String | Current enquiry status | Required | `Quoted`, `Pending`, `Parsed`, `Needs Clarification` | `Quoted` |
+| `created_at` | DateTime | Request creation timestamp | Required | ISO `YYYY-MM-DDTHH:MM:SS` | `2026-12-24T18:15:00` |
 
-#Day4 #BuildInPublic #ZiroDigital #SocialPrachar #AgenticAI #AIInternship #SyntheticData #DataGeneration #DataEngineering #DataValidation #Python #Faker #LLM #LangGraph #GenerativeAI #TravelTech #LearningByDoing
+### 4.3 `hotel_rates.csv` (Primary Key: `hotel_rate_id`, FK: `destination_id`)
+
+| Field name | Data type | Description | Required/Optional | Constraints | Example value |
+|---|---|---|---|---|---|
+| `hotel_rate_id` | String | Unique hotel rate identifier | Required | PK, unique, pattern `HR###` | `HR001` |
+| `hotel_id` | String | Synthetic hotel identifier | Required | Pattern `HTL###` | `HTL001` |
+| `hotel_name` | String | Fictional hotel name | Required | Includes `Demo` marker | `Green Valley Demo Hotel` |
+| `destination_id` | String | Hotel destination | Required | FK → `destinations.destination_id` | `DST001` |
+| `hotel_category` | String | Star category | Required | `3-Star`, `4-Star`, `5-Star` | `3-Star` |
+| `room_type` | String | Room category | Required | `Standard`, `Deluxe`, `Family`, `Suite` | `Deluxe` |
+| `max_occupancy` | Integer | Max guests per room | Required | >= 1 (`2`, `3`, or `4`) | `2` |
+| `rate_per_night` | Decimal | Synthetic room rate per night | Required | > 0, numeric INR | `2500` |
+| `meal_plan` | String | Included meal plan | Required | `Room Only`, `Breakfast`, `Breakfast & Dinner` | `Breakfast` |
+| `valid_from` | Date | Rate validity start date | Required | ISO `YYYY-MM-DD` | `2027-01-01` |
+| `valid_to` | Date | Rate validity end date | Required | ISO `YYYY-MM-DD`, `>= valid_from` | `2027-12-31` |
+| `currency` | String | ISO currency code | Required | `INR` | `INR` |
+| `rate_source` | String | Provenance label | Required | `Synthetic Catalog` | `Synthetic Catalog` |
+| `is_active` | Boolean | Rate enabled flag | Required | `True` / `False` | `True` |
+
+### 4.4 `transport_rates.csv` (Primary Key: `transport_rate_id`, FK: `destination_id`)
+
+| Field name | Data type | Description | Required/Optional | Constraints | Example value |
+|---|---|---|---|---|---|
+| `transport_rate_id` | String | Unique transport rate ID | Required | PK, unique, pattern `TR###` | `TR002` |
+| `vehicle_id` | String | Synthetic vehicle identifier | Required | Pattern `VEH###` | `VEH002` |
+| `destination_id` | String | Supported destination | Required | FK → `destinations.destination_id` | `DST001` |
+| `vehicle_type` | String | Vehicle category | Required | `Sedan`, `SUV`, `Tempo Traveller` | `SUV` |
+| `seating_capacity` | Integer | Maximum passenger capacity | Required | `4`, `6`, or `12` | `6` |
+| `rate_type` | String | Pricing basis | Required | `Per Day` (all 60 generated rows) | `Per Day` |
+| `rate_per_day` | Decimal | Daily rental rate (INR) | Required for `Per Day` | > 0, numeric INR | `3500` |
+| `rate_per_km` | Decimal | Per-km rental rate (INR) | Optional / Nullable | Empty for `Per Day` records | *(empty)* |
+| `included_km_per_day` | Integer | Daily included distance (km) | Required | >= 0 (`100` or `150`) | `100` |
+| `extra_km_rate` | Decimal | Charge per extra km (INR) | Required | >= 0, numeric INR | `15` |
+| `driver_allowance` | Decimal | Daily driver allowance (INR) | Required | >= 0, numeric INR | `400` |
+| `ac_available` | Boolean | Air conditioning availability | Required | `True` / `False` | `True` |
+| `valid_from` | Date | Rate validity start date | Required | ISO `YYYY-MM-DD` | `2027-01-01` |
+| `valid_to` | Date | Rate validity end date | Required | ISO `YYYY-MM-DD`, `>= valid_from` | `2027-12-31` |
+| `currency` | String | ISO currency code | Required | `INR` | `INR` |
+| `rate_source` | String | Provenance label | Required | `Synthetic Catalog` | `Synthetic Catalog` |
+| `is_active` | Boolean | Rate enabled flag | Required | `True` / `False` | `True` |
+
+### 4.5 `sightseeing.csv` (Primary Key: `attraction_id`, FK: `destination_id`)
+
+| Field name | Data type | Description | Required/Optional | Constraints | Example value |
+|---|---|---|---|---|---|
+| `attraction_id` | String | Unique attraction identifier | Required | PK, unique, pattern `ATT###` | `ATT001` |
+| `destination_id` | String | Destination reference | Required | FK → `destinations.destination_id` | `DST001` |
+| `attraction_name` | String | Tourist attraction name | Required | Non-empty | `Tea Museum` |
+| `attraction_type` | String | Attraction category | Required | `Cultural`, `Nature`, `Wildlife`, `Beach`, `Heritage`, `Leisure` | `Cultural` |
+| `visit_duration_hours` | Decimal | Suggested visit duration | Required | > 0 | `2` |
+| `entry_fee_adult` | Decimal | Synthetic adult entry fee (INR) | Required | >= 0, numeric INR | `150` |
+| `entry_fee_child` | Decimal | Synthetic child entry fee (INR) | Required | >= 0, numeric INR | `75` |
+| `opening_time` | Time | Synthetic opening time | Required | `HH:MM` (24-hour) | `09:00` |
+| `closing_time` | Time | Synthetic closing time | Required | `HH:MM` (24-hour) | `17:00` |
+| `description` | Text | Synthetic attraction summary | Required | Non-empty | `Synthetic entry describing tea-processing heritage and tasting exhibits.` |
+| `is_active` | Boolean | Enabled flag | Required | `True` / `False` | `True` |
+
+### 4.6 `pricing_rules.csv` (Primary Key: `rule_id`)
+
+| Field name | Data type | Description | Required/Optional | Constraints | Example value |
+|---|---|---|---|---|---|
+| `rule_id` | String | Unique pricing rule ID | Required | PK, unique, pattern `PR###` | `PR001` |
+| `client_id` | String | Synthetic agency identifier | Required | Pattern `CL###` | `CL001` |
+| `markup_type` | String | Markup calculation mode | Required | `Percentage` or `Fixed` | `Percentage` |
+| `markup_value` | Decimal | Markup rate (%) or fixed INR | Required | >= 0 | `10` |
+| `gst_percentage` | Decimal | GST percentage | Required | Must equal `5` (project rule) | `5` |
+| `gst_base` | String | Tax base definition | Required | `Subtotal + Markup` or `Subtotal` | `Subtotal + Markup` |
+| `currency` | String | ISO currency code | Required | `INR` | `INR` |
+| `rounding_precision` | Integer | Decimal places for rounding | Required | `0`–`4` (`2` in all rows) | `2` |
+| `effective_from` | Date | Rule validity start date | Required | ISO `YYYY-MM-DD` | `2027-01-01` |
+| `effective_to` | Date | Rule validity end date | Required | ISO `YYYY-MM-DD`, `>= effective_from` | `2027-12-31` |
+| `is_active` | Boolean | Rule active flag | Required | `True` / `False` | `True` |
+
+### 4.7 `quotations.csv` (Primary Key: `quote_id`, FKs: `request_id`, `hotel_rate_id`, `transport_rate_id`, `rule_id`)
+
+| Field name | Data type | Description | Required/Optional | Constraints | Example value |
+|---|---|---|---|---|---|
+| `quote_id` | String | Unique quotation ID | Required | PK, unique, pattern `QTE###` | `QTE001` |
+| `request_id` | String | Associated trip request | Required | FK → `trip_requests.request_id` | `REQ001` |
+| `hotel_rate_id` | String | Selected hotel rate | Required | FK → `hotel_rates.hotel_rate_id` | `HR001` |
+| `transport_rate_id` | String | Selected transport rate | Required | FK → `transport_rates.transport_rate_id` | `TR002` |
+| `rule_id` | String | Applied pricing rule | Required | FK → `pricing_rules.rule_id` | `PR001` |
+| `room_count` | Integer | Required rooms (`ceil(travellers / max_occupancy)`) | Required | >= 1 | `2` |
+| `hotel_cost` | Decimal | Total hotel cost (INR) | Required | Calculated by `price_calculator.py` | `20000.00` |
+| `transport_cost` | Decimal | Total transport cost (INR) | Required | Calculated by `price_calculator.py` | `19500.00` |
+| `sightseeing_cost` | Decimal | Total attraction fees (INR) | Required | Calculated by `price_calculator.py` | `800.00` |
+| `additional_cost` | Decimal | Extra expenses (INR) | Required | >= 0 | `0.00` |
+| `subtotal` | Decimal | Sum before markup & GST | Required | `hotel + transport + sightseeing + additional` | `40300.00` |
+| `markup_amount` | Decimal | Calculated agency markup | Required | Per `rule_id` | `4030.00` |
+| `gst_amount` | Decimal | Calculated 5% GST | Required | Per `rule_id.gst_base` | `2216.50` |
+| `total_price` | Decimal | Final package price (INR) | Required | `subtotal + markup + gst` | `46546.50` |
+| `currency` | String | ISO currency code | Required | `INR` | `INR` |
+| `quote_version` | Integer | Version number | Required | >= 1 | `1` |
+| `quote_status` | String | Workflow status | Required | `Draft`, `Pending Approval`, `Approved`, `Rejected`, `Sent` | `Draft` |
+| `approved_by` | String | Approver identifier | Optional | Required for `Approved`/`Sent` | *(empty)* |
+| `approved_at` | DateTime | Approval timestamp | Optional | Required for `Approved`/`Sent` | *(empty)* |
+| `approved_version` | Integer | Approved version | Optional | Must match `quote_version` when approved | *(empty)* |
+| `pdf_path` | String | Demonstration PDF path | Optional | Required for `Sent` | *(empty)* |
+| `sent_at` | DateTime | Delivery timestamp | Optional | Only allowed when `Sent` | *(empty)* |
+| `created_at` | DateTime | Quotation creation timestamp | Required | ISO `YYYY-MM-DDTHH:MM:SS` | `2027-01-10T10:00:00` |
+
+### 4.8 `itinerary.csv` (Primary Key: `itinerary_id`, FKs: `quote_id`, `destination_id`, `attraction_id`)
+
+| Field name | Data type | Description | Required/Optional | Constraints | Example value |
+|---|---|---|---|---|---|
+| `itinerary_id` | String | Unique itinerary entry ID | Required | PK, unique, pattern `IT###` | `IT002` |
+| `quote_id` | String | Associated quotation | Required | FK → `quotations.quote_id` | `QTE001` |
+| `day_number` | Integer | Sequential day number | Required | `1..duration_days` | `2` |
+| `travel_date` | Date | Scheduled activity date | Required | ISO `YYYY-MM-DD` | `2027-01-11` |
+| `destination_id` | String | Activity destination | Required | FK → `destinations.destination_id` | `DST001` |
+| `attraction_id` | String | Linked attraction | Optional | FK → `sightseeing.attraction_id` or empty | `ATT001` |
+| `activity_sequence` | Integer | Order within day | Required | >= 1 | `1` |
+| `activity_name` | String | Short activity title | Required | Non-empty | `Tea Museum visit` |
+| `start_time` | Time | Planned start time | Required | `HH:MM` | `10:00` |
+| `end_time` | Time | Planned end time | Required | `HH:MM` | `13:00` |
+| `transport_required` | Boolean | Ground transport needed | Required | `True` / `False` | `True` |
+| `notes` | Text | Pacing or synthetic notice | Required | Non-empty | `Synthetic itinerary activity (Cultural). Entry fees are synthetic test values.` |
+
+---
+
+## 5. Sample Synthetic Records
+
+Every record below is extracted verbatim from the generated CSV files inside `data/`. All records are **synthetic**. Monetary values are shown with `₹` in this Markdown documentation for readability; the CSVs store numeric INR strings without currency symbols.
+
+### 5.1 `destinations.csv` (Synthetic Samples)
+
+| destination_id | destination_name | state | country | destination_type | recommended_days | best_season | is_active |
+|---|---|---|---|---|---:|---|---|
+| DST001 | Munnar | Kerala | India | Hill Station | 3 | Sep-Mar | True |
+| DST002 | Alleppey | Kerala | India | Backwaters | 2 | Oct-Mar | True |
+| DST003 | Goa | Goa | India | Beach | 4 | Nov-Feb | True |
+
+### 5.2 `trip_requests.csv` (Synthetic Samples — LLM-Generated `raw_request`)
+
+| request_id | customer_id | customer_name | destination_id | start_date | end_date | days / nights | adults / children | budget | hotel_category | transport_preference | request_status |
+|---|---|---|---|---|---|---:|---:|---:|---|---|---|
+| REQ001 | CUST001 | Aryan Maharaj | DST001 | 2027-01-10 | 2027-01-14 | 5 / 4 | 4 / 0 | ₹60000 | 3-Star | SUV | Quoted |
+| REQ002 | CUST002 | Udant Dewan | DST002 | 2027-10-28 | 2027-11-01 | 5 / 4 | 6 / 0 | ₹135000 | 3-Star | SUV | Quoted |
+| REQ003 | CUST003 | Gagan Sami | DST003 | 2027-06-14 | 2027-06-18 | 5 / 4 | 3 / 1 | ₹80000 | 3-Star | SUV | Quoted |
+
+Actual Gemini-generated `raw_request` for `REQ001`:
+> *"We are a group of 4 adults looking to book a 5 days and 4 nights trip to Munnar (Kerala) from 2027-01-10 to 2027-01-14 with a budget of INR 60000. We need 3-Star accommodations with breakfast included and prefer an SUV for transport during the journey."*
+
+### 5.3 `hotel_rates.csv` (Synthetic Samples)
+
+| hotel_rate_id | hotel_id | hotel_name | destination_id | hotel_category | room_type | max_occupancy | rate_per_night | meal_plan | valid_from | valid_to | currency |
+|---|---|---|---|---|---|---:|---:|---|---|---|---|
+| HR001 | HTL001 | Green Valley Demo Hotel | DST001 | 3-Star | Deluxe | 2 | ₹2500 | Breakfast | 2027-01-01 | 2027-12-31 | INR |
+| HR002 | HTL002 | Mountain View Demo Resort | DST001 | 4-Star | Deluxe | 2 | ₹4200 | Breakfast | 2027-01-01 | 2027-12-31 | INR |
+| HR003 | HTL003 | Coastal Breeze Demo Suites | DST001 | 5-Star | Family | 4 | ₹10500 | Room Only | 2027-01-01 | 2027-12-31 | INR |
+
+### 5.4 `transport_rates.csv` (Synthetic Samples)
+
+| transport_rate_id | vehicle_id | destination_id | vehicle_type | seating_capacity | rate_type | rate_per_day | included_km_per_day | extra_km_rate | driver_allowance | ac_available | currency |
+|---|---|---|---|---:|---|---:|---:|---:|---:|---|---|
+| TR001 | VEH001 | DST001 | Sedan | 4 | Per Day | ₹2500 | 100 | ₹12 | ₹300 | True | INR |
+| TR002 | VEH002 | DST001 | SUV | 6 | Per Day | ₹3500 | 100 | ₹15 | ₹400 | True | INR |
+| TR003 | VEH003 | DST001 | Tempo Traveller | 12 | Per Day | ₹5700 | 150 | ₹22 | ₹500 | True | INR |
+
+### 5.5 `sightseeing.csv` (Synthetic Samples)
+
+| attraction_id | destination_id | attraction_name | attraction_type | visit_duration_hours | entry_fee_adult | entry_fee_child | opening_time | closing_time |
+|---|---|---|---|---:|---:|---:|---|---|
+| ATT001 | DST001 | Tea Museum | Cultural | 2 | ₹150 | ₹75 | 09:00 | 17:00 |
+| ATT002 | DST001 | Mattupetty Dam | Nature | 2 | ₹50 | ₹25 | 09:30 | 17:00 |
+| ATT003 | DST001 | Eravikulam National Park | Wildlife | 3 | ₹200 | ₹150 | 08:00 | 16:00 |
+
+### 5.6 `pricing_rules.csv` (Synthetic Samples)
+
+| rule_id | client_id | markup_type | markup_value | gst_percentage | gst_base | currency | rounding_precision | is_active |
+|---|---|---|---:|---:|---|---|---:|---|
+| PR001 | CL001 | Percentage | 10 | 5 | Subtotal + Markup | INR | 2 | True |
+| PR002 | CL002 | Percentage | 12 | 5 | Subtotal + Markup | INR | 2 | True |
+| PR003 | CL003 | Fixed | ₹2000 | 5 | Subtotal + Markup | INR | 2 | True |
+
+### 5.7 `quotations.csv` (Synthetic Samples)
+
+| quote_id | request_id | hotel_rate_id | transport_rate_id | rule_id | room_count | hotel_cost | transport_cost | sightseeing_cost | subtotal | markup_amount | gst_amount | total_price | quote_status |
+|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| QTE001 | REQ001 | HR001 | TR002 | PR001 | 2 | ₹20000.00 | ₹19500.00 | ₹800.00 | ₹40300.00 | ₹4030.00 | ₹2216.50 | ₹46546.50 | Draft |
+| QTE002 | REQ002 | HR017 | TR008 | PR002 | 2 | ₹28000.00 | ₹21500.00 | ₹720.00 | ₹50220.00 | ₹6026.40 | ₹2812.32 | ₹59058.72 | Sent |
+| QTE003 | REQ003 | HR021 | TR017 | PR003 | 2 | ₹28000.00 | ₹18000.00 | ₹175.00 | ₹46175.00 | ₹2000.00 | ₹2408.75 | ₹50583.75 | Approved |
+
+### 5.8 `itinerary.csv` (Synthetic Samples)
+
+| itinerary_id | quote_id | day_number | travel_date | destination_id | attraction_id | activity_sequence | activity_name | start_time | end_time |
+|---|---|---:|---|---|---|---|---|---|---|
+| IT001 | QTE001 | 1 | 2027-01-10 | DST001 | *(empty)* | 1 | Arrival in Munnar and hotel check-in | 12:00 | 16:00 |
+| IT002 | QTE001 | 2 | 2027-01-11 | DST001 | ATT001 | 1 | Tea Museum visit | 10:00 | 13:00 |
+| IT003 | QTE001 | 3 | 2027-01-12 | DST001 | ATT002 | 1 | Mattupetty Dam visit | 10:00 | 13:00 |
+
+---
+
+## 6. Data Generation Methodology
+
+`scripts/generate_data.py` generates parent datasets before dependent child datasets to guarantee referential integrity:
+
+1. **Parent catalogs:** `destinations.csv` (10 Indian destinations), `pricing_rules.csv` (5 client pricing configs), `hotel_rates.csv` (10 hotels per destination = 100), `transport_rates.csv` (6 vehicles per destination = 60), `sightseeing.csv` (8 attractions per destination = 80).
+2. **Customer requests:** `trip_requests.csv` (100 rows) generated with `Faker("en_IN")` names, controlled dates/durations/budgets, and `raw_request` text produced via live Gemini LLM (first 10 rows) or deterministic template fallback (remaining 90 rows).
+3. **Deterministic quotations:** `quotations.csv` (50 rows) computed by invoking `app.tools.price_calculator.calc_package_price_data` directly against the freshly written CSV catalogs.
+4. **Day-wise itineraries:** `itinerary.csv` (250 rows = 5 days × 50 quoted requests) referencing valid `quote_id`, `destination_id`, and `attraction_id` values.
+
+---
+
+## 7. Python Faker Configuration
+
+- **Python version:** `3.12.2` (project `.venv`)
+- **Faker version:** `40.83.0`
+- **Locale:** `en_IN`
+- **Seeds:** `Faker.seed(42)` and `random.seed(42)`
+
+| Field Source | Datasets & Fields |
+|---|---|
+| **Faker (`en_IN`)** | `trip_requests.customer_name` (fictional Indian names) |
+| **Controlled Python lists / ranges** | `destinations.*`, `sightseeing.*`, `pricing_rules.*`, `hotel_rates.hotel_name` (prefix + `Demo Hotel/Resort/Suites/Inn/Lodge`), hotel categories, room types, meal plans, vehicle specs, rate ranges (`3-Star`: ₹2,200–₹3,800; `4-Star`: ₹3,800–₹6,200; `5-Star`: ₹6,500–₹11,000), `Sedan` / `SUV` / `Tempo Traveller` rates, special requirements |
+| **Live LLM / Template fallback** | `trip_requests.raw_request` (natural-language travel enquiry) |
+| **Deterministic Python logic** | `request_id`–`itinerary_id` PKs, `nights`, `duration_days`, `room_count`, and all financial columns in `quotations.csv` via `calc_package_price_data` |
+
+---
+
+## 8. LLM Generation Methodology
+
+The generator invokes the existing project LLM wrapper (`app.llm.get_llm()`) **only** for natural-language text (`trip_requests.raw_request`). The LLM is **never** used to produce hotel rates, transport rates, taxes, markup, or final quotation totals.
+
+- **Provider:** `google_genai` (via `langchain-google-genai 4.6.1`)
+- **Model identifier used in verified run:** `google_genai:gemini-3.5-flash-lite`
+- **Configured temperature in `app/llm.py`:** `0` *(note: the Gemini API warns that `gemini-3.5-flash-lite` uses fixed sampling defaults and ignores `temperature`)*
+- **Note on default `.env` model:** `.env` had `LLM_MODEL=google_genai:gemini-2.5-flash`, which returned `404 NOT_FOUND` from the Gemini API during connectivity verification (`"no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite"`). Generation was run with the process-level override `LLM_MODEL=google_genai:gemini-3.5-flash-lite` without modifying `.env` or `app/llm.py`.
+- **Actual run counts (recorded in `data/generation_metadata.json`):**
+  - `llm_limit`: **10**
+  - `llm_attempted`: **10**
+  - `llm_succeeded`: **10**
+  - `llm_failed`: **0**
+  - `template_fallback_count`: **90**
+- **Validation strategy:** Each LLM output is validated programmatically by `_validate_enquiry()` to confirm it is ≥ 25 characters, includes the exact destination name, adult count, `start_date`, `end_date`, and `budget`, and contains no `@` (email) or 10-digit phone numbers. Failures automatically fall back to `_template_enquiry()`.
+
+---
+
+## 9. Actual LLM Prompts and Prompt Strategies
+
+Exact prompt constants stored in `scripts/generate_data.py`:
+
+**System Prompt (`ENQUIRY_SYSTEM_PROMPT`):**
+```text
+You generate realistic, concise synthetic customer travel enquiries for an Indian travel agency test dataset. Write strictly in plain English (1 to 2 sentences). Preserve every provided structured attribute verbatim (destination, traveller counts, start_date, end_date, duration_days, hotel_category, transport_preference, and budget in INR). Do not invent prices, discounts, phone numbers, email addresses, or extra travellers. Do not use markdown or bullet points.
+```
+
+**User Prompt Template (`ENQUIRY_USER_PROMPT_TEMPLATE`):**
+```text
+Write a natural-language travel enquiry from a fictional Indian customer matching these exact attributes:
+- Destination: {destination_name} ({state})
+- Start Date: {start_date}
+- End Date: {end_date}
+- Duration: {duration_days} days / {nights} nights
+- Adults: {adults}
+- Children: {children}
+- Budget: INR {budget}
+- Hotel Category: {hotel_category}
+- Transport Preference: {transport_preference}
+- Special Requirements: {special_requirements}
+Output only the enquiry text.
+```
+
+**Prompt strategy:** Structured attribute grounding + strict output format constraint + prohibited hallucinations + programmatic post-validation.
+
+---
+
+## 10. Deterministic Pricing Calculation Rules
+
+Implemented in `app/tools/price_calculator.py` (`calc_package_price_data`) using Python `Decimal` and `ROUND_HALF_UP` rounding (`precision = 2` in all 5 `pricing_rules.csv` records). Note that `config/client.yaml` currently stores `currency: INR`, `timezone: Asia/Kolkata`, and `needs_approval: [send_message]`, while markup/GST rule rows live in `data/pricing_rules.csv`.
+
+1. **Required rooms:** `ceil((adults + children) / max_occupancy)`
+2. **Hotel cost:** `rooms × nights × rate_per_night`
+3. **Transport cost (`Per Day` mode):** `(rate_per_day × transport_days) + (driver_allowance × transport_days) + (extra_km × extra_km_rate)` where `extra_km = max(0, total_km - included_km_per_day × transport_days)`
+   - *(`Per Kilometre` mode is also supported by the engine: `total_km × rate_per_km + driver_allowance × transport_days` — never combined with `Per Day`.)*
+4. **Sightseeing cost:** `∑ (entry_fee_adult × adults + entry_fee_child × children)`
+5. **Additional expenses:** Sum of `additional_cost` / `additional_expenses` (`0.00` in default synthetic quotes)
+6. **Subtotal:** `hotel_cost + transport_cost + sightseeing_cost + additional_cost`
+7. **Agency markup:**
+   - `Percentage`: `subtotal × (markup_value / 100)`
+   - `Fixed`: `markup_value`
+8. **Amount before GST:** `subtotal + markup_amount`
+9. **GST (enforced at 5%):**
+   - `Subtotal + Markup` tax base (rules `PR001`–`PR004`): `amount_before_gst × 0.05`
+   - `Subtotal` tax base (rule `PR005`): `subtotal × 0.05`
+10. **Final quotation total:** `amount_before_gst + gst_amount`
+
+### Worked Pricing Example (`QTE001` — Verified Programmatically)
+
+Inputs from actual CSV records (`REQ001`, `HR001`, `TR002`, `PR001`, `ATT001`, `ATT002`):
+- **Travellers:** 4 adults, 0 children (`max_occupancy = 2` → **2 rooms**)
+- **Duration:** 5 days, **4 nights** (`2027-01-10` to `2027-01-14`)
+- **Hotel (`HR001`):** Green Valley Demo Hotel — `2 × 4 × ₹2,500 = ₹20,000.00`
+- **Transport (`TR002`):** SUV (`Per Day`, within included 500 km) — `(₹3,500 × 5) + (₹400 × 5) = ₹17,500.00 + ₹2,000.00 = ₹19,500.00`
+- **Sightseeing:** `ATT001` Tea Museum (`4 × ₹150 = ₹600.00`) + `ATT002` Mattupetty Dam (`4 × ₹50 = ₹200.00`) = **`₹800.00`**
+- **Additional expenses:** `₹0.00`
+- **Subtotal:** `₹40,300.00`
+- **Markup (`PR001`, 10% Percentage):** `₹4,030.00`
+- **Amount before GST:** `₹44,330.00`
+- **GST (`PR001`, 5% on `Subtotal + Markup`):** `₹2,216.50`
+- **Final Package Total:** **`₹46,546.50`** *(exact match to `quotations.csv` row `QTE001` and `calc_package_price_data` output; ₹13,453.50 under customer budget of ₹60,000.00)*
+
+---
+
+## 11. Dataset Relationships
+
+- `destinations.destination_id` → 1:N → `trip_requests`, `hotel_rates`, `transport_rates`, `sightseeing`, `itinerary`
+- `trip_requests.request_id` → 1:N → `quotations`
+- `hotel_rates.hotel_rate_id` → 1:N → `quotations`
+- `transport_rates.transport_rate_id` → 1:N → `quotations`
+- `pricing_rules.rule_id` → 1:N → `quotations`
+- `quotations.quote_id` → 1:N → `itinerary`
+- `sightseeing.attraction_id` → 1:N (nullable) → `itinerary`
+
+---
+
+## 12. Data Quality Validation
+
+Implemented in `scripts/validate_data.py`. Covers file existence, schema headers, row counts, unique PKs, non-empty mandatory fields, FK integrity, date ordering, duration/nights math, traveller counts, hotel/vehicle capacity, positive/valid rates, validity ranges, INR currency checks, live recalculation of all 50 quotations via `calc_package_price_data`, GST/markup rules, itinerary day coverage, enquiry grounding, approval/delivery state consistency, and API secret scanning.
+
+---
+
+## 13. Privacy and Ethical Considerations
+
+- All customer identities (`Aryan Maharaj`, `Udant Dewan`, etc.) are **artificially generated** using `Faker("en_IN")`.
+- No real customer records, bookings, phone numbers, email addresses, or payment credentials exist in any dataset.
+- `.env` and API credentials are gitignored and never written into CSVs, metadata, or documentation.
+- Hotel names explicitly contain `Demo` markers and `rate_source = Synthetic Catalog` to prevent confusion with real suppliers.
+- Synthetic data is strictly for development, testing, and demonstration.
+
+---
+
+## 14. Intended Use
+
+- Travel package quotation automation and customer request extraction testing.
+- Hotel, transportation, and sightseeing lookup tool testing.
+- Day-wise itinerary generation and deterministic package pricing verification.
+- LangChain tool-calling, LangGraph Plan-and-Execute workflow, PDF generation, and human approval testing.
+- Agent evaluation and internship demonstrations.
+
+---
+
+## 15. Prohibited Use
+
+- Sending synthetic quotations to real customers without human verification and live supplier quotes.
+- Making real hotel or transport bookings based on synthetic availability.
+- Collecting real payments using demonstration quotation records.
+- Presenting synthetic INR rates or entry fees as verified market prices.
+
+---
+
+## 16. Known Limitations
+
+- Synthetic rates are not live supplier prices and do not guarantee availability.
+- Seasonal dynamic pricing, peak-date surcharges, and taxes beyond the 5% demonstration GST rule are not modeled.
+- Geographic coverage is limited to 10 Indian destinations and 80 attractions.
+- Only 10 of 100 `trip_requests.raw_request` entries were generated by the live Gemini LLM in this run; the remaining 90 use deterministic templates to stay within controlled API usage.
+- `transport_rates.csv` currently contains `Per Day` records (`rate_per_km` is nullable and empty across all 60 rows).
+- Live LLM text outputs are non-deterministic across runs even with fixed Python/Faker seeds.
+
+---
+
+## 17. Reproducibility Instructions
+
+```powershell
+# Verify Python environment and dependencies
+.venv\Scripts\python.exe --version
+.venv\Scripts\python.exe -m pip check
+
+# Regenerate all 8 CSV datasets (template-only offline mode)
+.venv\Scripts\python.exe scripts/generate_data.py --seed 42 --llm-limit 0
+
+# Regenerate with live Gemini LLM (requires GOOGLE_API_KEY in .env)
+$env:LLM_MODEL = "google_genai:gemini-3.5-flash-lite"
+.venv\Scripts\python.exe scripts/generate_data.py --seed 42 --llm-limit 10
+
+# Run 23-check automated validation suite
+.venv\Scripts\python.exe scripts/validate_data.py
+
+# Run full repository test suite
+.venv\Scripts\python.exe -m pytest -q
+```
+
+Seeded Faker and Python selections (`--seed 42`) are fully reproducible; live Gemini responses may vary slightly across calls, and the last run's provenance is captured in `data/generation_metadata.json`.
+
+---
+
+## 18. Dataset Maintenance
+
+- Keep CSV schemas synchronized with `DATA_SCHEMA.md` and `app/tools/database_lookup.py`.
+- Re-run `scripts/validate_data.py` and `pytest -q` after any schema or rate update.
+- Never commit `.env` or real customer records to `data/`.
+- Update `data/generation_metadata.json` whenever datasets are regenerated.
+
+---
+
+## 19. Actual Validation Results
+
+Results from `.venv\Scripts\python.exe scripts/validate_data.py` (**23/23 PASS, 0 violations**):
+
+| Check | Dataset Checked | Records Checked | Status | Violations | Explanation |
+|---|---|---:|---|---:|---|
+| 1. Expected dataset files exist | all (8 CSVs) | 8 | PASS | 0 | OK |
+| 2. CSV headers match documented schemas | all (8 CSVs) | 8 | PASS | 0 | OK |
+| 3. Actual record counts non-empty | all (8 CSVs) | 655 | PASS | 0 | OK |
+| 4. Primary keys are unique | all (8 CSVs) | 655 | PASS | 0 | OK |
+| 5. Mandatory fields are not empty | all (8 CSVs) | 655 | PASS | 0 | OK |
+| 6. Foreign key relationships are valid | all child tables | 1189 | PASS | 0 | OK |
+| 7. Start dates not after end dates | trip_requests | 100 | PASS | 0 | OK |
+| 8. Duration and nights match dates | trip_requests | 100 | PASS | 0 | OK |
+| 9. Adult counts valid (>= 1) | trip_requests | 100 | PASS | 0 | OK |
+| 10. Child counts non-negative | trip_requests | 100 | PASS | 0 | OK |
+| 11. Hotel room capacity sufficient | quotations | 50 | PASS | 0 | OK |
+| 12. Vehicle capacity sufficient | quotations | 50 | PASS | 0 | OK |
+| 13. Hotel rates positive | hotel_rates | 100 | PASS | 0 | OK |
+| 14. Transportation rates valid | transport_rates | 60 | PASS | 0 | OK |
+| 15. Sightseeing charges non-negative | sightseeing | 80 | PASS | 0 | OK |
+| 16. Rate validity periods consistent | rates & pricing_rules | 165 | PASS | 0 | OK |
+| 17. Currency fields equal INR | rates, rules, quotations | 215 | PASS | 0 | OK |
+| 18. Quotation totals match price_calculator | quotations | 50 | PASS | 0 | OK |
+| 19. GST (5%) and markup rules valid | pricing_rules | 5 | PASS | 0 | OK |
+| 20. Itinerary day numbers match duration | itinerary | 250 | PASS | 0 | OK |
+| 21. Enquiries match structured attributes | trip_requests | 100 | PASS | 0 | OK |
+| 22. Approval & delivery status consistent | quotations | 50 | PASS | 0 | OK |
+| 23. No API credentials detected | all (8 CSVs) | 8 | PASS | 0 | OK |
+
+---
+
+## 20. Final Dataset Summary
+
+- **8 CSV datasets** generated and validated inside `data/` (**655 total synthetic records**).
+- **10/10** controlled customer enquiries generated via live **Gemini (`google_genai:gemini-3.5-flash-lite`)**; **90** via deterministic template fallback.
+- **50/50** quotations calculated deterministically via `app.tools.price_calculator.calc_package_price_data` (`Decimal`, `ROUND_HALF_UP`, 5% GST).
+- **23/23** automated data quality checks passed with **0 violations**.
+- All social media / promotional content has been removed from `DATA_CARD.md`.

@@ -1,0 +1,11 @@
+destination_id,destination_name,state,country,destination_type,recommended_days,best_season,description,is_active
+DST001,Munnar,Kerala,India,Hill Station,3,Sep-Mar,"Tea plantations, misty hills, dams, and scenic viewpoints in the Western Ghats.",True
+DST002,Alleppey,Kerala,India,Backwaters,2,Oct-Mar,"Tranquil backwater canals, lagoon cruises, beaches, and traditional houseboat stays.",True
+DST003,Goa,Goa,India,Beach,4,Nov-Feb,"Coastal beaches, heritage forts, vibrant markets, and water-front leisure.",True
+DST004,Ooty,Tamil Nadu,India,Hill Station,3,Oct-Jun,"Botanical gardens, lakes, Nilgiri mountain rail views, and cool hill retreats.",True
+DST005,Jaipur,Rajasthan,India,Heritage,3,Oct-Mar,"Historic forts, royal palaces, observatories, and traditional Rajasthani bazaars.",True
+DST006,Manali,Himachal Pradesh,India,Hill Station,4,Oct-Jun,"Alpine valleys, snow-capped peaks, cedar forests, and adventure sightseeing.",True
+DST007,Coorg,Karnataka,India,Hill Station,3,Oct-Apr,"Coffee estates, waterfalls, forested hills, and peaceful nature trails.",True
+DST008,Udaipur,Rajasthan,India,Heritage,3,Sep-Mar,"Lakeside palaces, historic ghats, cultural museums, and sunset boat rides.",True
+DST009,Darjeeling,West Bengal,India,Hill Station,3,Oct-Apr,"Himalayan sunrise viewpoints, tea gardens, monasteries, and heritage railway.",True
+DST010,Kodaikanal,Tamil Nadu,India,Hill Station,3,Oct-Jun,"Star-shaped hill lake, pine forests, misty cliffs, and tranquil viewpoints.",True

@@ -1,0 +1,101 @@
+hotel_rate_id,hotel_id,hotel_name,destination_id,hotel_category,room_type,max_occupancy,rate_per_night,meal_plan,valid_from,valid_to,currency,rate_source,is_active
+HR001,HTL001,Green Valley Demo Hotel,DST001,3-Star,Deluxe,2,2500,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR002,HTL002,Mountain View Demo Resort,DST001,4-Star,Deluxe,2,4200,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR003,HTL003,Coastal Breeze Demo Suites,DST001,5-Star,Family,4,10500,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR004,HTL004,Silver Mist Demo Inn,DST001,3-Star,Suite,3,2200,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR005,HTL005,Royal Orchid Demo Lodge,DST001,4-Star,Standard,2,4600,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR006,HTL006,Palm Grove Demo Hotel,DST001,5-Star,Deluxe,2,7900,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR007,HTL007,Horizon Crest Demo Resort,DST001,3-Star,Family,4,2500,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR008,HTL008,Serene Retreat Demo Suites,DST001,4-Star,Suite,3,6100,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR009,HTL009,Heritage Courtyard Demo Inn,DST001,5-Star,Standard,2,7000,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR010,HTL010,Emerald Heights Demo Lodge,DST001,3-Star,Deluxe,2,3500,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR011,HTL011,Mountain View Demo Hotel,DST002,3-Star,Standard,2,2200,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR012,HTL012,Coastal Breeze Demo Resort,DST002,4-Star,Deluxe,2,4400,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR013,HTL013,Silver Mist Demo Suites,DST002,5-Star,Family,4,9700,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR014,HTL014,Royal Orchid Demo Inn,DST002,3-Star,Suite,3,2200,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR015,HTL015,Palm Grove Demo Lodge,DST002,4-Star,Standard,2,4400,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR016,HTL016,Horizon Crest Demo Hotel,DST002,5-Star,Deluxe,2,10600,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR017,HTL017,Serene Retreat Demo Resort,DST002,3-Star,Family,4,3500,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR018,HTL018,Heritage Courtyard Demo Suites,DST002,4-Star,Suite,3,5200,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR019,HTL019,Emerald Heights Demo Inn,DST002,5-Star,Standard,2,8200,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR020,HTL020,Green Valley Demo Lodge,DST002,3-Star,Deluxe,2,2700,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR021,HTL021,Coastal Breeze Demo Hotel,DST003,3-Star,Standard,2,3500,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR022,HTL022,Silver Mist Demo Resort,DST003,4-Star,Deluxe,2,4600,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR023,HTL023,Royal Orchid Demo Suites,DST003,5-Star,Family,4,7800,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR024,HTL024,Palm Grove Demo Inn,DST003,3-Star,Suite,3,2500,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR025,HTL025,Horizon Crest Demo Lodge,DST003,4-Star,Standard,2,5000,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR026,HTL026,Serene Retreat Demo Hotel,DST003,5-Star,Deluxe,2,8700,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR027,HTL027,Heritage Courtyard Demo Resort,DST003,3-Star,Family,4,3000,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR028,HTL028,Emerald Heights Demo Suites,DST003,4-Star,Suite,3,6100,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR029,HTL029,Green Valley Demo Inn,DST003,5-Star,Standard,2,9900,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR030,HTL030,Mountain View Demo Lodge,DST003,3-Star,Deluxe,2,3400,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR031,HTL031,Silver Mist Demo Hotel,DST004,3-Star,Standard,2,3100,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR032,HTL032,Royal Orchid Demo Resort,DST004,4-Star,Deluxe,2,5700,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR033,HTL033,Palm Grove Demo Suites,DST004,5-Star,Family,4,10100,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR034,HTL034,Horizon Crest Demo Inn,DST004,3-Star,Suite,3,2400,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR035,HTL035,Serene Retreat Demo Lodge,DST004,4-Star,Standard,2,5900,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR036,HTL036,Heritage Courtyard Demo Hotel,DST004,5-Star,Deluxe,2,8300,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR037,HTL037,Emerald Heights Demo Resort,DST004,3-Star,Family,4,2900,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR038,HTL038,Green Valley Demo Suites,DST004,4-Star,Suite,3,5000,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR039,HTL039,Mountain View Demo Inn,DST004,5-Star,Standard,2,9400,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR040,HTL040,Coastal Breeze Demo Lodge,DST004,3-Star,Deluxe,2,3300,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR041,HTL041,Royal Orchid Demo Hotel,DST005,3-Star,Standard,2,3300,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR042,HTL042,Palm Grove Demo Resort,DST005,4-Star,Deluxe,2,4400,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR043,HTL043,Horizon Crest Demo Suites,DST005,5-Star,Family,4,8200,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR044,HTL044,Serene Retreat Demo Inn,DST005,3-Star,Suite,3,2400,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR045,HTL045,Heritage Courtyard Demo Lodge,DST005,4-Star,Standard,2,5800,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR046,HTL046,Emerald Heights Demo Hotel,DST005,5-Star,Deluxe,2,9900,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR047,HTL047,Green Valley Demo Resort,DST005,3-Star,Family,4,2900,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR048,HTL048,Mountain View Demo Suites,DST005,4-Star,Suite,3,5200,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR049,HTL049,Coastal Breeze Demo Inn,DST005,5-Star,Standard,2,8200,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR050,HTL050,Silver Mist Demo Lodge,DST005,3-Star,Deluxe,2,2900,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR051,HTL051,Palm Grove Demo Hotel,DST006,3-Star,Standard,2,3200,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR052,HTL052,Horizon Crest Demo Resort,DST006,4-Star,Deluxe,2,4500,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR053,HTL053,Serene Retreat Demo Suites,DST006,5-Star,Family,4,8500,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR054,HTL054,Heritage Courtyard Demo Inn,DST006,3-Star,Suite,3,3000,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR055,HTL055,Emerald Heights Demo Lodge,DST006,4-Star,Standard,2,4400,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR056,HTL056,Green Valley Demo Hotel,DST006,5-Star,Deluxe,2,11000,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR057,HTL057,Mountain View Demo Resort,DST006,3-Star,Family,4,2800,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR058,HTL058,Coastal Breeze Demo Suites,DST006,4-Star,Suite,3,5300,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR059,HTL059,Silver Mist Demo Inn,DST006,5-Star,Standard,2,10600,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR060,HTL060,Royal Orchid Demo Lodge,DST006,3-Star,Deluxe,2,2600,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR061,HTL061,Horizon Crest Demo Hotel,DST007,3-Star,Standard,2,2600,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR062,HTL062,Serene Retreat Demo Resort,DST007,4-Star,Deluxe,2,6100,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR063,HTL063,Heritage Courtyard Demo Suites,DST007,5-Star,Family,4,9900,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR064,HTL064,Emerald Heights Demo Inn,DST007,3-Star,Suite,3,3500,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR065,HTL065,Green Valley Demo Lodge,DST007,4-Star,Standard,2,5000,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR066,HTL066,Mountain View Demo Hotel,DST007,5-Star,Deluxe,2,7900,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR067,HTL067,Coastal Breeze Demo Resort,DST007,3-Star,Family,4,3800,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR068,HTL068,Silver Mist Demo Suites,DST007,4-Star,Suite,3,4000,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR069,HTL069,Royal Orchid Demo Inn,DST007,5-Star,Standard,2,7200,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR070,HTL070,Palm Grove Demo Lodge,DST007,3-Star,Deluxe,2,2700,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR071,HTL071,Serene Retreat Demo Hotel,DST008,3-Star,Standard,2,3500,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR072,HTL072,Heritage Courtyard Demo Resort,DST008,4-Star,Deluxe,2,4000,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR073,HTL073,Emerald Heights Demo Suites,DST008,5-Star,Family,4,8900,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR074,HTL074,Green Valley Demo Inn,DST008,3-Star,Suite,3,3600,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR075,HTL075,Mountain View Demo Lodge,DST008,4-Star,Standard,2,4600,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR076,HTL076,Coastal Breeze Demo Hotel,DST008,5-Star,Deluxe,2,6500,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR077,HTL077,Silver Mist Demo Resort,DST008,3-Star,Family,4,2500,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR078,HTL078,Royal Orchid Demo Suites,DST008,4-Star,Suite,3,5500,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR079,HTL079,Palm Grove Demo Inn,DST008,5-Star,Standard,2,10600,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR080,HTL080,Horizon Crest Demo Lodge,DST008,3-Star,Deluxe,2,2500,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR081,HTL081,Heritage Courtyard Demo Hotel,DST009,3-Star,Standard,2,3500,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR082,HTL082,Emerald Heights Demo Resort,DST009,4-Star,Deluxe,2,5200,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR083,HTL083,Green Valley Demo Suites,DST009,5-Star,Family,4,8100,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR084,HTL084,Mountain View Demo Inn,DST009,3-Star,Suite,3,2700,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR085,HTL085,Coastal Breeze Demo Lodge,DST009,4-Star,Standard,2,4100,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR086,HTL086,Silver Mist Demo Hotel,DST009,5-Star,Deluxe,2,8400,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR087,HTL087,Royal Orchid Demo Resort,DST009,3-Star,Family,4,3800,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR088,HTL088,Palm Grove Demo Suites,DST009,4-Star,Suite,3,4400,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR089,HTL089,Horizon Crest Demo Inn,DST009,5-Star,Standard,2,8800,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR090,HTL090,Serene Retreat Demo Lodge,DST009,3-Star,Deluxe,2,3800,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR091,HTL091,Emerald Heights Demo Hotel,DST010,3-Star,Standard,2,3200,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR092,HTL092,Green Valley Demo Resort,DST010,4-Star,Deluxe,2,3800,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR093,HTL093,Mountain View Demo Suites,DST010,5-Star,Family,4,8800,Breakfast,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR094,HTL094,Coastal Breeze Demo Inn,DST010,3-Star,Suite,3,2900,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR095,HTL095,Silver Mist Demo Lodge,DST010,4-Star,Standard,2,4500,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR096,HTL096,Royal Orchid Demo Hotel,DST010,5-Star,Deluxe,2,7000,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR097,HTL097,Palm Grove Demo Resort,DST010,3-Star,Family,4,3700,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR098,HTL098,Horizon Crest Demo Suites,DST010,4-Star,Suite,3,6200,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR099,HTL099,Serene Retreat Demo Inn,DST010,5-Star,Standard,2,7300,Room Only,2027-01-01,2027-12-31,INR,Synthetic Catalog,True
+HR100,HTL100,Heritage Courtyard Demo Lodge,DST010,3-Star,Deluxe,2,3700,Breakfast & Dinner,2027-01-01,2027-12-31,INR,Synthetic Catalog,True

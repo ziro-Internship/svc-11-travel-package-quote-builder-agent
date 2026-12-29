@@ -1,0 +1,6 @@
+rule_id,client_id,markup_type,markup_value,gst_percentage,gst_base,currency,rounding_precision,effective_from,effective_to,is_active
+PR001,CL001,Percentage,10,5,Subtotal + Markup,INR,2,2027-01-01,2027-12-31,True
+PR002,CL002,Percentage,12,5,Subtotal + Markup,INR,2,2027-01-01,2027-12-31,True
+PR003,CL003,Fixed,2000,5,Subtotal + Markup,INR,2,2027-01-01,2027-12-31,True
+PR004,CL004,Percentage,8,5,Subtotal + Markup,INR,2,2027-01-01,2027-12-31,True
+PR005,CL005,Fixed,1500,5,Subtotal,INR,2,2027-01-01,2027-12-31,True
