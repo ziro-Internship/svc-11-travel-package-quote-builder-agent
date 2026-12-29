@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import re
 import uuid
+from datetime import datetime
 from typing import Any, TypeVar
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
@@ -35,6 +36,58 @@ class _OfflineStructuredRunnable:
         return _offline_extract(self._schema, text)
 
 
+_MONTH_NAMES = (
+    "january|february|march|april|may|june|july|august|september|october|november|december"
+    "|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec"
+)
+
+
+def _parse_natural_date(month: str, day: str, year: str) -> str | None:
+    for fmt in ("%B %d %Y", "%b %d %Y"):
+        try:
+            norm_month = "Sep" if month.lower() == "sept" else month
+            return datetime.strptime(f"{norm_month} {int(day)} {year}", fmt).date().isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+_IGNORED_DEST_WORDS = frozenset(
+    {
+        "india",
+        "days",
+        "day",
+        "adults",
+        "adult",
+        "from",
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december",
+        "jan",
+        "feb",
+        "mar",
+        "apr",
+        "jun",
+        "jul",
+        "aug",
+        "sep",
+        "sept",
+        "oct",
+        "nov",
+        "dec",
+    }
+)
+
+
 def _offline_extract(schema: type[SchemaT], text: str) -> SchemaT:
     """Rule-based offline extraction strictly for deterministic tests/demos."""
     from app.schemas import TripRequest
@@ -47,8 +100,14 @@ def _offline_extract(schema: type[SchemaT], text: str) -> SchemaT:
         )
         if dest_match:
             candidate = dest_match.group(1).strip()
-            if candidate.lower() not in {"india", "days", "day", "adults", "adult"}:
+            if candidate.lower() not in _IGNORED_DEST_WORDS:
                 data["destination"] = candidate
+        if "destination" not in data:
+            trip_match = re.search(r"\b([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)\s+trip\b", text)
+            if trip_match:
+                candidate = trip_match.group(1).strip()
+                if candidate.lower() not in (_IGNORED_DEST_WORDS | {"plan", "night", "nights"}):
+                    data["destination"] = candidate
 
         dates = re.findall(r"\b(\d{4}-\d{2}-\d{2})\b", text)
         if len(dates) >= 2:
@@ -56,6 +115,34 @@ def _offline_extract(schema: type[SchemaT], text: str) -> SchemaT:
             data["end_date"] = dates[1]
         elif len(dates) == 1:
             data["start_date"] = dates[0]
+        else:
+            # Handle phrases like "January 10 to January 14, 2027"
+            nat_range = re.search(
+                rf"\b({_MONTH_NAMES})\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:\s*,?\s*(\d{{4}}))?\s+(?:to|-|through|until)\s+({_MONTH_NAMES})\s+(\d{{1,2}})(?:st|nd|rd|th)?\s*,?\s*(\d{{4}})\b",
+                text,
+                re.I,
+            )
+            if nat_range:
+                m1, d1, y1, m2, d2, y2 = nat_range.groups()
+                start_iso = _parse_natural_date(m1, d1, y1 or y2)
+                end_iso = _parse_natural_date(m2, d2, y2)
+                if start_iso and end_iso:
+                    data["start_date"] = start_iso
+                    data["end_date"] = end_iso
+            else:
+                # Handle "10 Jan 2027 to 14 Jan 2027"
+                dmy_range = re.search(
+                    rf"\b(\d{{1,2}})\s+({_MONTH_NAMES})(?:\s+(\d{{4}}))?\s+(?:to|-|through|until)\s+(\d{{1,2}})\s+({_MONTH_NAMES})\s+(\d{{4}})\b",
+                    text,
+                    re.I,
+                )
+                if dmy_range:
+                    d1, m1, y1, d2, m2, y2 = dmy_range.groups()
+                    start_iso = _parse_natural_date(m1, d1, y1 or y2)
+                    end_iso = _parse_natural_date(m2, d2, y2)
+                    if start_iso and end_iso:
+                        data["start_date"] = start_iso
+                        data["end_date"] = end_iso
 
         adults_match = re.search(r"\b(\d+)\s+adults?\b", text, re.I)
         if adults_match:
@@ -81,6 +168,14 @@ def _offline_extract(schema: type[SchemaT], text: str) -> SchemaT:
             if re.search(rf"\b{re.escape(vehicle)}\b", text, re.I):
                 data["transport_preference"] = vehicle
                 break
+
+        reqs: list[str] = []
+        if re.search(r"\bAC\b", text):
+            reqs.append("AC transport required")
+        if re.search(r"\bbreakfast\b", text, re.I):
+            reqs.append("Breakfast preferred")
+        if reqs:
+            data["special_requirements"] = "; ".join(reqs)
 
         return schema.model_validate(data)
 
