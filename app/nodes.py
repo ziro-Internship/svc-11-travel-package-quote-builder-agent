@@ -37,6 +37,17 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.types import interrupt
 from pydantic import ValidationError
 
+from app.guardrails import (
+    AUDIT_LOGGER,
+    AuditLogger,
+    detect_prompt_injection_signals,
+    make_action_id,
+    sanitize_retrieved_document_text,
+    validate_customer_input,
+    validate_output_response,
+    validate_pricing_breakdown,
+    validate_trip_requirements,
+)
 from app.llm import get_llm
 from app.prompts import (
     load_itinerary_planner_prompt,
@@ -59,6 +70,7 @@ from app.tools.messaging import (
     DeliveryStore,
     TRUSTED_APPROVALS,
     compute_sha256,
+    is_approval_expired,
     send_quotation_message,
 )
 from app.tools.pdf_generator import generate_quote_pdf_data
@@ -353,10 +365,12 @@ def _build_workflow_nodes(
     embedding_provider: EmbeddingProvider | None = None,
     rag_top_k: int = DEFAULT_TOP_K,
     rag_min_score: float = DEFAULT_MIN_SCORE,
+    audit_logger: AuditLogger | None = None,
 ) -> dict[str, Callable[[AgentState], dict[str, Any]]]:
-    """Create all LangGraph workflow node callables (Day 9 core + Day 10 RAG/Memory)."""
+    """Create all LangGraph workflow node callables (Day 9 core + Day 10 RAG/Memory + Day 11 guardrails)."""
     registry = approval_registry if approval_registry is not None else TRUSTED_APPROVALS
     store = delivery_store if delivery_store is not None else DELIVERY_STORE
+    auditor = audit_logger if audit_logger is not None else AUDIT_LOGGER
 
     def _get_model() -> Any:
         return llm if llm is not None else get_llm()
@@ -367,6 +381,18 @@ def _build_workflow_nodes(
     # Day 10 A. Classify customer intent (quotation / policy_query / mixed / follow_up)
     def classify_intent_node(state: AgentState) -> dict[str, Any]:
         latest_text = _latest_human_text(state)
+        signals = detect_prompt_injection_signals(latest_text)
+        if signals:
+            auditor.record(
+                "prompt_injection_detected",
+                "recorded",
+                "INJECTION_SIGNAL",
+                thread_id=state.get("thread_id"),
+                request_id=state.get("request_id"),
+                quote_id=state.get("quote_id"),
+                quote_version=state.get("quote_version"),
+                details={"signals": signals},
+            )
         intent = classify_user_intent(latest_text, state.get("trip_request"))
         return sanitize_llm_state_update(
             {
@@ -385,6 +411,22 @@ def _build_workflow_nodes(
             vector_store_dir=vector_store_dir,
             embedding_provider=embedding_provider,
         )
+        sanitized_docs: list[dict[str, Any]] = []
+        for r in result.get("results") or []:
+            doc = dict(r)
+            doc_text = sanitize_retrieved_document_text(str(doc.get("content") or ""))
+            doc["content"] = doc_text
+            if detect_prompt_injection_signals(doc_text):
+                auditor.record(
+                    "prompt_injection_detected",
+                    "recorded",
+                    "DOCUMENT_INJECTION_SIGNAL",
+                    thread_id=state.get("thread_id"),
+                    request_id=state.get("request_id"),
+                    quote_id=state.get("quote_id"),
+                    details={"source_filename": doc.get("source_filename"), "chunk_id": doc.get("chunk_id")},
+                )
+            sanitized_docs.append(doc)
         sources = [
             {
                 "source_filename": r.get("source_filename"),
@@ -395,14 +437,14 @@ def _build_workflow_nodes(
                 "chunk_id": r.get("chunk_id"),
                 "score": r.get("score"),
             }
-            for r in result.get("results") or []
+            for r in sanitized_docs
         ]
         # Strictly sanitized: retrieved documents can NEVER update TRUSTED_APPROVAL_FIELDS.
         return sanitize_llm_state_update(
             {
                 "retrieval_query": result.get("query", query),
-                "retrieved_documents": list(result.get("results") or []),
-                "retrieved_context": result.get("context_text") or None,
+                "retrieved_documents": sanitized_docs,
+                "retrieved_context": sanitize_retrieved_document_text(result.get("context_text") or "") or None,
                 "document_sources": sources,
                 "retrieval_status": str(result.get("retrieval_status") or "error"),
             }
@@ -459,6 +501,26 @@ def _build_workflow_nodes(
                 "trip_request": dict(state.get("trip_request") or {}),
                 "missing_fields": ["destination", "start_date", "end_date", "adults"],
                 "workflow_status": "parsed",
+            }
+
+        # Day 11 Input Guardrail: reject explicitly invalid inputs BEFORE extraction/pricing
+        raw_input_errors = validate_customer_input(parse_input)
+        if raw_input_errors:
+            err = "Input validation failed: " + " ".join(raw_input_errors)
+            auditor.record(
+                "input_validation_failed",
+                "blocked",
+                "INVALID_RAW_INPUT",
+                thread_id=state.get("thread_id"),
+                request_id=state.get("request_id"),
+                quote_id=state.get("quote_id"),
+                details={"error_count": len(raw_input_errors)},
+            )
+            return {
+                "trip_request": dict(state.get("trip_request") or {}),
+                "errors": _append_error(state, err),
+                "last_error": err,
+                "workflow_status": "error",
             }
 
         prompt = load_trip_extraction_prompt()
@@ -523,6 +585,32 @@ def _build_workflow_nodes(
             trip = TripRequest.model_validate(trip_data)
         except ValidationError as exc:
             err = f"Request validation failed: {exc}"
+            auditor.record(
+                "input_validation_failed",
+                "blocked",
+                "SCHEMA_VALIDATION_ERROR",
+                thread_id=state.get("thread_id"),
+                request_id=state.get("request_id"),
+                quote_id=state.get("quote_id"),
+            )
+            return {
+                "errors": _append_error(state, err),
+                "last_error": err,
+                "workflow_status": "error",
+            }
+
+        req_errors = validate_trip_requirements(trip.model_dump(mode="json"))
+        if req_errors:
+            err = "Request validation failed: " + " ".join(req_errors)
+            auditor.record(
+                "input_validation_failed",
+                "blocked",
+                "TRIP_REQUIREMENT_INVALID",
+                thread_id=state.get("thread_id"),
+                request_id=state.get("request_id"),
+                quote_id=state.get("quote_id"),
+                details={"error_count": len(req_errors)},
+            )
             return {
                 "errors": _append_error(state, err),
                 "last_error": err,
@@ -911,6 +999,34 @@ def _build_workflow_nodes(
         )
         if result.get("status") != "ok" or not result.get("pricing_breakdown"):
             err = f"Price calculation failed: {result.get('error') or result.get('message')}"
+            auditor.record(
+                "pricing_validation_failed",
+                "blocked",
+                "CALC_FAILED",
+                thread_id=state.get("thread_id"),
+                request_id=state.get("request_id"),
+                quote_id=state.get("quote_id"),
+                quote_version=state.get("quote_version"),
+            )
+            return {
+                "errors": _append_error(state, err),
+                "last_error": err,
+                "workflow_status": "error",
+            }
+
+        # Day 11 independent deterministic integrity check on calculated breakdown
+        breakdown_errors = validate_pricing_breakdown(result["pricing_breakdown"])
+        if breakdown_errors:
+            err = "Pricing integrity check failed: " + " ".join(breakdown_errors)
+            auditor.record(
+                "pricing_validation_failed",
+                "blocked",
+                "BREAKDOWN_INTEGRITY_ERROR",
+                thread_id=state.get("thread_id"),
+                request_id=state.get("request_id"),
+                quote_id=state.get("quote_id"),
+                quote_version=state.get("quote_version"),
+            )
             return {
                 "errors": _append_error(state, err),
                 "last_error": err,
@@ -1060,18 +1176,29 @@ def _build_workflow_nodes(
                 "workflow_status": "error",
             }
 
+        action_id = make_action_id(
+            "send_message",
+            quote_id,
+            quote_version,
+            thread_id=state.get("thread_id"),
+            recipient_id=recipient_id,
+        )
         pending_action = {
             "name": "send_message",
+            "action_id": action_id,
             "quote_id": quote_id,
             "quote_version": quote_version,
             "recipient_id": recipient_id,
             "pdf_path": pdf_res["pdf_path"],
             "requested_action": "send_message",
+            "amount": pricing.get("total_price"),
+            "currency": pricing.get("currency", "INR"),
         }
         return {
             "pdf_path": pdf_res["pdf_path"],
             "quote_status": "Pending Approval",
             "pending_action": pending_action,
+            "action_id": action_id,
             "approval_status": "pending",
             "approved": False,
             "approval_verified": False,
@@ -1086,10 +1213,18 @@ def _build_workflow_nodes(
         pdf_path = str(state.get("pdf_path") or "")
         pricing = dict(state.get("pricing_breakdown") or {})
 
+        action_id = state.get("action_id") or make_action_id(
+            "send_message",
+            quote_id,
+            quote_version,
+            thread_id=state.get("thread_id"),
+            recipient_id=recipient_id,
+        )
         review_payload = {
             "type": "human_approval_required",
             "quote_id": quote_id,
             "quote_version": quote_version,
+            "action_id": action_id,
             "customer_requirements": dict(state.get("trip_request") or {}),
             "selected_hotel": state.get("selected_hotel"),
             "selected_transport": state.get("selected_transport"),
@@ -1105,6 +1240,18 @@ def _build_workflow_nodes(
                 "Payment links and external calendar events require separate authorization."
             ),
         }
+
+        auditor.record(
+            "approval_requested",
+            "recorded",
+            "AWAITING_HUMAN_APPROVAL",
+            thread_id=state.get("thread_id"),
+            request_id=state.get("request_id"),
+            quote_id=quote_id,
+            quote_version=quote_version,
+            action_type="send_message",
+            action_id=action_id,
+        )
 
         raw_decision = interrupt(review_payload)
 
@@ -1138,7 +1285,22 @@ def _build_workflow_nodes(
                     payment_approved=False,
                     calendar_approved=False,
                     document_sha256=doc_hash,
+                    thread_id=state.get("thread_id"),
+                    action_id=action_id,
+                    action_type="send_message",
                 )
+            )
+            auditor.record(
+                "approval_granted",
+                "allowed",
+                "HUMAN_APPROVED_MESSAGING",
+                thread_id=state.get("thread_id"),
+                request_id=state.get("request_id"),
+                quote_id=quote_id,
+                quote_version=quote_version,
+                action_type="send_message",
+                action_id=action_id,
+                actor=approved_by,
             )
             return {
                 "approved": True,
@@ -1147,12 +1309,14 @@ def _build_workflow_nodes(
                 "approved_at": now_iso,
                 "approved_version": quote_version,
                 "approval_verified": False,
+                "action_id": action_id,
                 "quote_status": "Approved",
                 "workflow_status": "approval_received",
             }
 
         if decision in {"revise", "revision", "revision_requested"}:
             # Invalidate any previous approval in the trusted registry and state
+            registry.invalidate(quote_id, reason=feedback or "Revision requested by reviewer.")
             registry.record(
                 ApprovalRecord(
                     quote_id=quote_id,
@@ -1163,7 +1327,24 @@ def _build_workflow_nodes(
                     approved_by=approved_by,
                     payment_approved=False,
                     calendar_approved=False,
+                    thread_id=state.get("thread_id"),
+                    action_id=action_id,
+                    action_type="send_message",
+                    invalidated=True,
+                    invalidated_reason=feedback or "Revision requested by reviewer.",
                 )
+            )
+            auditor.record(
+                "approval_invalidated",
+                "recorded",
+                "REVISION_REQUESTED",
+                thread_id=state.get("thread_id"),
+                request_id=state.get("request_id"),
+                quote_id=quote_id,
+                quote_version=quote_version,
+                action_type="send_message",
+                action_id=action_id,
+                actor=approved_by,
             )
             return {
                 "approved": False,
@@ -1173,6 +1354,7 @@ def _build_workflow_nodes(
                 "approved_version": None,
                 "approval_verified": False,
                 "pending_action": None,
+                "action_id": None,
                 "pdf_path": None,
                 "quote_version": quote_version + 1,
                 "quote_status": "Draft",
@@ -1194,7 +1376,22 @@ def _build_workflow_nodes(
                 approved_by=approved_by,
                 payment_approved=False,
                 calendar_approved=False,
+                thread_id=state.get("thread_id"),
+                action_id=action_id,
+                action_type="send_message",
             )
+        )
+        auditor.record(
+            "approval_rejected",
+            "blocked",
+            "HUMAN_REJECTED",
+            thread_id=state.get("thread_id"),
+            request_id=state.get("request_id"),
+            quote_id=quote_id,
+            quote_version=quote_version,
+            action_type="send_message",
+            action_id=action_id,
+            actor=approved_by,
         )
         return {
             "approved": False,
@@ -1235,8 +1432,53 @@ def _build_workflow_nodes(
             }
 
         record = registry.get(quote_id)
-        if record is None or record.status.strip().lower() != "approved":
+        if record is None or record.invalidated or record.status.strip().lower() != "approved":
             err = f"Approval verification failed: no trusted approval record for '{quote_id}'."
+            auditor.record(
+                "unauthorized_action_blocked",
+                "blocked",
+                "NO_VALID_APPROVAL",
+                thread_id=state.get("thread_id"),
+                quote_id=quote_id,
+                quote_version=quote_version,
+                action_type="send_message",
+            )
+            return {
+                "approval_verified": False,
+                "errors": _append_error(state, err),
+                "last_error": err,
+                "workflow_status": "error",
+            }
+
+        if is_approval_expired(record):
+            err = f"Approval verification failed: approval for '{quote_id}' has expired."
+            auditor.record(
+                "unauthorized_action_blocked",
+                "blocked",
+                "APPROVAL_EXPIRED",
+                thread_id=state.get("thread_id"),
+                quote_id=quote_id,
+                quote_version=quote_version,
+                action_type="send_message",
+            )
+            return {
+                "approval_verified": False,
+                "errors": _append_error(state, err),
+                "last_error": err,
+                "workflow_status": "error",
+            }
+
+        if record.thread_id and state.get("thread_id") and record.thread_id != state.get("thread_id"):
+            err = "Approval verification failed: thread mismatch."
+            auditor.record(
+                "unauthorized_action_blocked",
+                "blocked",
+                "THREAD_MISMATCH",
+                thread_id=state.get("thread_id"),
+                quote_id=quote_id,
+                quote_version=quote_version,
+                action_type="send_message",
+            )
             return {
                 "approval_verified": False,
                 "errors": _append_error(state, err),
@@ -1318,6 +1560,9 @@ def _build_workflow_nodes(
             approval_registry=registry,
             delivery_store=store,
             provider=messaging_provider,
+            thread_id=state.get("thread_id"),
+            action_id=state.get("action_id"),
+            audit_logger=auditor,
         )
 
         status = str(delivery.get("status") or "failed")
@@ -1409,6 +1654,32 @@ def _build_workflow_nodes(
             "last_error": err,
         }
 
+    # Day 11 Output validation guardrail node
+    def validate_output_node(state: AgentState) -> dict[str, Any]:
+        raw_response = str(state.get("final_response") or "").strip()
+        is_valid, safe_text, issues = validate_output_response(raw_response, state)
+        if not is_valid:
+            auditor.record(
+                "output_corrected",
+                "corrected",
+                "OUTPUT_GUARDRAIL_CORRECTION",
+                thread_id=state.get("thread_id"),
+                request_id=state.get("request_id"),
+                quote_id=state.get("quote_id"),
+                quote_version=state.get("quote_version"),
+                details={"issues": issues},
+            )
+            return {
+                "final_response": safe_text,
+                "messages": [AIMessage(content=safe_text)],
+                "output_validated": True,
+                "guardrail_issues": issues,
+            }
+        return {
+            "output_validated": True,
+            "guardrail_issues": [],
+        }
+
     return {
         "classify_intent_node": classify_intent_node,
         "retrieve_documents_node": retrieve_documents_node,
@@ -1428,6 +1699,7 @@ def _build_workflow_nodes(
         "send_quotation_node": send_quotation_node,
         "final_response_node": final_response_node,
         "error_handler_node": error_handler_node,
+        "validate_output_node": validate_output_node,
     }
 
 

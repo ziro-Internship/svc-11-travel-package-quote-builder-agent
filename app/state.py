@@ -36,6 +36,10 @@ TRUSTED_APPROVAL_FIELDS: frozenset[str] = frozenset(
         "delivery_status",
         "delivery_reference",
         "delivery_result",
+        "payment_approved",
+        "payment_status",
+        "payment_reference",
+        "action_id",
     }
 )
 
@@ -110,6 +114,15 @@ class AgentState(TypedDict, total=False):
     delivery_status: str
     delivery_reference: str | None
     delivery_result: dict[str, Any] | None
+
+    # --- Guardrails & Payment metadata (trusted application state only) ---
+    thread_id: str | None
+    action_id: str | None
+    payment_approved: bool
+    payment_status: str
+    payment_reference: str | None
+    output_validated: bool
+    guardrail_issues: list[str]
 
     # --- Workflow control & diagnostics ---
     workflow_status: str
@@ -199,6 +212,13 @@ def create_initial_state(
         "delivery_status": "not_sent",
         "delivery_reference": None,
         "delivery_result": None,
+        "thread_id": None,
+        "action_id": None,
+        "payment_approved": False,
+        "payment_status": "not_created",
+        "payment_reference": None,
+        "output_validated": False,
+        "guardrail_issues": [],
         "workflow_status": "started",
         "final_response": None,
         "retry_count": 0,

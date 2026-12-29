@@ -14,7 +14,8 @@ from typing import Any, Callable
 
 from langchain_core.tools import tool
 
-from app.tools.messaging import ApprovalRegistry, TRUSTED_APPROVALS
+from app.guardrails import AUDIT_LOGGER, AuditLogger, make_action_id
+from app.tools.messaging import ApprovalRegistry, TRUSTED_APPROVALS, is_approval_expired
 
 SUPPORTED_PAYMENT_CURRENCIES = frozenset({"INR"})
 
@@ -81,11 +82,16 @@ def create_payment_link_data(
     payment_store: PaymentStore | None = None,
     provider: Callable[[str, int, Decimal, str], dict[str, Any]] | None = None,
     idempotency_key: str | None = None,
+    thread_id: str | None = None,
+    recipient_id: str | None = None,
+    action_id: str | None = None,
+    audit_logger: AuditLogger | None = None,
 ) -> dict[str, Any]:
     """Create a mock pending payment request bound to a separately approved quotation."""
     registry = approval_registry if approval_registry is not None else TRUSTED_APPROVALS
     store = payment_store if payment_store is not None else PAYMENT_STORE
     create_fn = provider if provider is not None else _mock_payment_provider
+    auditor = audit_logger if audit_logger is not None else AUDIT_LOGGER
 
     try:
         if not isinstance(quote_id, str) or not quote_id.strip():
@@ -108,9 +114,30 @@ def create_payment_link_data(
         }
 
     # Trusted separate authorization checks
+    auditor.record(
+        "payment_request_attempted",
+        "recorded",
+        "PAYMENT_ATTEMPT",
+        thread_id=thread_id,
+        quote_id=qid,
+        quote_version=quote_version,
+        action_type="create_payment_link",
+        action_id=action_id,
+    )
+
     approval = registry.get(qid)
     if approval is None:
         msg = f"Payment blocked: quotation '{qid}' has no trusted approval record."
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "NO_PAYMENT_APPROVAL",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="create_payment_link",
+            action_id=action_id,
+        )
         return {
             "status": "blocked",
             "simulated": True,
@@ -123,10 +150,92 @@ def create_payment_link_data(
             "message": msg,
         }
 
-    if approval.status.strip().lower() != "approved" or approval.approved_version != quote_version:
+    if approval.invalidated or approval.status.strip().lower() != "approved" or approval.approved_version != quote_version:
         msg = (
             f"Payment blocked: quotation '{qid}' v{quote_version} does not match "
             f"an approved version (status={approval.status}, approved_version=v{approval.approved_version})."
+        )
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "PAYMENT_VERSION_OR_STATUS_INVALID",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="create_payment_link",
+            action_id=action_id,
+        )
+        return {
+            "status": "blocked",
+            "simulated": True,
+            "quote_id": qid,
+            "quote_version": quote_version,
+            "payment_reference": None,
+            "payment_url": None,
+            "is_live_url": False,
+            "error": msg,
+            "message": msg,
+        }
+
+    if is_approval_expired(approval):
+        msg = f"Payment blocked: approval for quotation '{qid}' has expired."
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "PAYMENT_APPROVAL_EXPIRED",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="create_payment_link",
+            action_id=action_id,
+        )
+        return {
+            "status": "blocked",
+            "simulated": True,
+            "quote_id": qid,
+            "quote_version": quote_version,
+            "payment_reference": None,
+            "payment_url": None,
+            "is_live_url": False,
+            "error": msg,
+            "message": msg,
+        }
+
+    if approval.thread_id and thread_id and approval.thread_id != thread_id:
+        msg = f"Payment blocked: approval thread mismatch for quotation '{qid}'."
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "PAYMENT_THREAD_MISMATCH",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="create_payment_link",
+            action_id=action_id,
+        )
+        return {
+            "status": "blocked",
+            "simulated": True,
+            "quote_id": qid,
+            "quote_version": quote_version,
+            "payment_reference": None,
+            "payment_url": None,
+            "is_live_url": False,
+            "error": msg,
+            "message": msg,
+        }
+
+    if recipient_id and approval.recipient_id.strip() != recipient_id.strip():
+        msg = f"Payment blocked: recipient mismatch for quotation '{qid}'."
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "PAYMENT_RECIPIENT_MISMATCH",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="create_payment_link",
+            action_id=action_id,
         )
         return {
             "status": "blocked",
@@ -144,6 +253,16 @@ def create_payment_link_data(
         msg = (
             f"Payment blocked: separate payment-link authorization has not been granted "
             f"for quotation '{qid}' v{quote_version}."
+        )
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "MISSING_SEPARATE_PAYMENT_APPROVAL",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="create_payment_link",
+            action_id=action_id,
         )
         return {
             "status": "blocked",
@@ -179,9 +298,26 @@ def create_payment_link_data(
             "message": str(exc),
         }
 
+    resolved_action_id = action_id or make_action_id(
+        "create_payment_link",
+        qid,
+        quote_version,
+        thread_id=thread_id or approval.thread_id,
+        recipient_id=recipient_id or approval.recipient_id,
+    )
     idem_key = idempotency_key or f"pay:{qid}:v{quote_version}:{trusted_amount:.2f}:{norm_currency}"
     existing = store.get_by_key(idem_key)
     if existing is not None:
+        auditor.record(
+            "duplicate_action_blocked",
+            "blocked",
+            "DUPLICATE_PAYMENT_REQUEST",
+            thread_id=thread_id or approval.thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="create_payment_link",
+            action_id=resolved_action_id,
+        )
         dup = dict(existing)
         dup["duplicate"] = True
         dup["message"] = (
@@ -219,6 +355,7 @@ def create_payment_link_data(
         "payment_url": None,
         "is_live_url": False,
         "idempotency_key": idem_key,
+        "action_id": resolved_action_id,
         "error": None,
         "message": (
             f"(sandbox) Created pending mock payment reference {resp['payment_reference']} "
@@ -226,6 +363,18 @@ def create_payment_link_data(
         ),
     }
     store.put(idem_key, result)
+    auditor.record(
+        "payment_request_created_mock",
+        "allowed",
+        "MOCK_PAYMENT_PENDING",
+        thread_id=thread_id or approval.thread_id,
+        quote_id=qid,
+        quote_version=quote_version,
+        action_type="create_payment_link",
+        action_id=resolved_action_id,
+        actor=approval.approved_by,
+        details={"amount": result["amount"], "currency": norm_currency, "status": "pending"},
+    )
     return result
 
 

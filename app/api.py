@@ -12,12 +12,13 @@ import re
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
 from app.graph import build_graph, build_travel_graph
+from app.guardrails import AUDIT_LOGGER, MAX_MESSAGE_CHARS, MAX_THREAD_ID_CHARS, detect_prompt_injection_signals
 from app.nodes import _format_grounded_rag_answer, classify_user_intent
 from app.state import create_initial_state
 from app.tools.document_search import search_travel_documents_data
@@ -38,16 +39,26 @@ _ACTIVE_TRAVEL_THREADS: set[str] = set()
 
 
 class ChatIn(BaseModel):
-    thread_id: str = Field(min_length=1, max_length=100)
-    message: str = Field(min_length=1, max_length=4000)
+    thread_id: str = Field(min_length=1, max_length=MAX_THREAD_ID_CHARS)
+    message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
 
 
 class ApproveIn(BaseModel):
-    thread_id: str = Field(min_length=1, max_length=100)
+    """Approval request payload.
+
+    Security limitation: ``approved_by`` is currently a caller-supplied label
+    for development/testing and is NOT cryptographically authenticated identity.
+    Production deployments must enforce JWT/OAuth/SSO authentication and RBAC.
+    """
+
+    thread_id: str = Field(min_length=1, max_length=MAX_THREAD_ID_CHARS)
     approve: bool | None = None
     decision: str | None = None  # "approve" | "revise" | "reject"
     approved_by: str = Field(default="trusted_api_reviewer", min_length=1, max_length=100)
     feedback: str | None = Field(default=None, max_length=2000)
+
+
+_ALLOWED_APPROVAL_DECISIONS = frozenset({"approve", "revise", "reject"})
 
 
 def _extract_interrupt_payload(result: dict[str, Any]) -> dict[str, Any] | None:
@@ -150,6 +161,15 @@ def chat(body: ChatIn):
                     ],
                 }
             # Security rule: ordinary customer chat messages cannot grant approval.
+            AUDIT_LOGGER.record(
+                "unauthorized_action_blocked",
+                "blocked",
+                "CHAT_APPROVAL_ATTEMPT",
+                thread_id=body.thread_id,
+                quote_id=snapshot.values.get("quote_id"),
+                quote_version=snapshot.values.get("quote_version"),
+                details={"injection_signals": detect_prompt_injection_signals(body.message)},
+            )
             return {
                 "reply": (
                     "This quotation is awaiting trusted human approval via the /approve endpoint. "
@@ -161,7 +181,7 @@ def chat(body: ChatIn):
                 "quote_version": snapshot.values.get("quote_version"),
             }
 
-    # Route new travel enquiries and policy questions through the Day 10 graph
+    # Route new travel enquiries and policy questions through the Day 11 graph
     if _TRAVEL_KEYWORDS_RE.search(body.message):
         _ACTIVE_TRAVEL_THREADS.add(body.thread_id)
         snapshot = travel_graph.get_state(config)
@@ -169,7 +189,9 @@ def chat(body: ChatIn):
             # Existing thread: preserve checkpointed state and append only the new message
             out = travel_graph.invoke({"messages": [HumanMessage(content=body.message)]}, config)
         else:
-            out = travel_graph.invoke(create_initial_state(body.message), config)
+            init_state = create_initial_state(body.message)
+            init_state["thread_id"] = body.thread_id
+            out = travel_graph.invoke(init_state, config)
         return _format_travel_response(out)
 
     # Starter compatibility path for existing demo commands and tests
@@ -182,8 +204,20 @@ def approve(body: ApproveIn):
     config = {"configurable": {"thread_id": body.thread_id}}
 
     # Resolve decision string cleanly from either `decision` or `approve` bool
-    if body.decision:
+    if body.decision is not None:
         decision = body.decision.strip().lower()
+        if decision not in _ALLOWED_APPROVAL_DECISIONS:
+            AUDIT_LOGGER.record(
+                "input_validation_failed",
+                "blocked",
+                "INVALID_APPROVAL_DECISION",
+                thread_id=body.thread_id,
+                actor=body.approved_by,
+            )
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid decision '{body.decision}'. Expected one of: approve, revise, reject.",
+            )
     elif body.approve is True:
         decision = "approve"
     else:

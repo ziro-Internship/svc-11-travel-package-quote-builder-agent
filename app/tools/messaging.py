@@ -19,6 +19,8 @@ from typing import Any, Callable
 
 from langchain_core.tools import tool
 
+from app.guardrails import AUDIT_LOGGER, AuditLogger, make_action_id
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "outputs"
 _RECIPIENT_RE = re.compile(r"^[A-Za-z0-9+_@.\-]{3,100}$")
@@ -41,10 +43,34 @@ class ApprovalRecord:
     payment_approved: bool = False
     calendar_approved: bool = False
     document_sha256: str | None = None
+    thread_id: str | None = None
+    action_id: str | None = None
+    action_type: str = "send_message"
+    expires_at: str | None = None
+    invalidated: bool = False
+    invalidated_reason: str | None = None
+
+
+def is_approval_expired(record: ApprovalRecord, *, now: datetime | None = None) -> bool:
+    """Return True if an ApprovalRecord has an ISO expires_at timestamp in the past."""
+    if not record.expires_at:
+        return False
+    try:
+        expiry = datetime.fromisoformat(record.expires_at)
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+        ref = now or datetime.now(timezone.utc)
+        return ref > expiry
+    except ValueError:
+        return True
 
 
 class ApprovalRegistry:
-    """In-memory trusted registry for human approvals during development."""
+    """In-memory trusted registry for human approvals during development.
+
+    NOTE: Process-local only; does not persist across restarts and does not
+    provide cryptographic reviewer authentication.
+    """
 
     def __init__(self) -> None:
         self._records: dict[str, ApprovalRecord] = {}
@@ -54,6 +80,15 @@ class ApprovalRegistry:
 
     def get(self, quote_id: str) -> ApprovalRecord | None:
         return self._records.get(quote_id)
+
+    def invalidate(self, quote_id: str, reason: str = "Quotation revised or invalidated.") -> None:
+        existing = self._records.get(quote_id)
+        if existing is not None:
+            existing.status = "Invalidated"
+            existing.invalidated = True
+            existing.invalidated_reason = reason
+            existing.payment_approved = False
+            existing.calendar_approved = False
 
     def clear(self) -> None:
         self._records.clear()
@@ -133,6 +168,9 @@ def send_quotation_message(
     delivery_store: DeliveryStore | None = None,
     provider: Callable[[str, Path, str], dict[str, Any]] | None = None,
     idempotency_key: str | None = None,
+    thread_id: str | None = None,
+    action_id: str | None = None,
+    audit_logger: AuditLogger | None = None,
 ) -> dict[str, Any]:
     """Deliver an approved quotation PDF via a mock messaging provider by default.
 
@@ -142,6 +180,7 @@ def send_quotation_message(
     registry = approval_registry if approval_registry is not None else TRUSTED_APPROVALS
     store = delivery_store if delivery_store is not None else DELIVERY_STORE
     send_fn = provider if provider is not None else _mock_whatsapp_provider
+    auditor = audit_logger if audit_logger is not None else AUDIT_LOGGER
 
     try:
         if not isinstance(quote_id, str) or not quote_id.strip():
@@ -174,9 +213,31 @@ def send_quotation_message(
         }
 
     # Trusted human approval checks (cannot be bypassed by tool args)
+    auditor.record(
+        "message_delivery_attempted",
+        "recorded",
+        "DELIVERY_ATTEMPT",
+        thread_id=thread_id,
+        quote_id=qid,
+        quote_version=quote_version,
+        action_type="send_message",
+        action_id=action_id,
+        details={"recipient_id": norm_recipient},
+    )
+
     approval = registry.get(qid)
     if approval is None:
         msg = f"Delivery blocked: quotation '{qid}' has no trusted human approval record."
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "NO_APPROVAL_RECORD",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="send_message",
+            action_id=action_id,
+        )
         return {
             "status": "blocked",
             "simulated": True,
@@ -188,8 +249,88 @@ def send_quotation_message(
             "message": msg,
         }
 
-    if approval.status.strip().lower() != "approved":
+    if approval.invalidated or approval.status.strip().lower() != "approved":
         msg = f"Delivery blocked: quotation '{qid}' approval status is '{approval.status}', not 'Approved'."
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "APPROVAL_NOT_APPROVED",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="send_message",
+            action_id=action_id,
+            details={"status": approval.status, "invalidated": approval.invalidated},
+        )
+        return {
+            "status": "blocked",
+            "simulated": True,
+            "delivered": False,
+            "quote_id": qid,
+            "quote_version": quote_version,
+            "recipient_id": norm_recipient,
+            "error": msg,
+            "message": msg,
+        }
+
+    if is_approval_expired(approval):
+        msg = f"Delivery blocked: approval for quotation '{qid}' has expired."
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "APPROVAL_EXPIRED",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="send_message",
+            action_id=action_id,
+        )
+        return {
+            "status": "blocked",
+            "simulated": True,
+            "delivered": False,
+            "quote_id": qid,
+            "quote_version": quote_version,
+            "recipient_id": norm_recipient,
+            "error": msg,
+            "message": msg,
+        }
+
+    if approval.action_type and approval.action_type not in {"send_message", "send_quotation"}:
+        msg = f"Delivery blocked: approval action '{approval.action_type}' does not authorize messaging."
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "ACTION_TYPE_MISMATCH",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="send_message",
+            action_id=action_id,
+        )
+        return {
+            "status": "blocked",
+            "simulated": True,
+            "delivered": False,
+            "quote_id": qid,
+            "quote_version": quote_version,
+            "recipient_id": norm_recipient,
+            "error": msg,
+            "message": msg,
+        }
+
+    if approval.thread_id and thread_id and approval.thread_id != thread_id:
+        msg = f"Delivery blocked: approval thread mismatch for quotation '{qid}'."
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "THREAD_MISMATCH",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="send_message",
+            action_id=action_id,
+        )
         return {
             "status": "blocked",
             "simulated": True,
@@ -205,6 +346,16 @@ def send_quotation_message(
         msg = (
             f"Delivery blocked: approved version (v{approval.approved_version}) does not match "
             f"requested version (v{quote_version}) for quotation '{qid}'."
+        )
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "STALE_VERSION",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="send_message",
+            action_id=action_id,
         )
         return {
             "status": "blocked",
@@ -222,6 +373,16 @@ def send_quotation_message(
         msg = (
             f"Delivery blocked: recipient '{norm_recipient}' does not match "
             f"authorized recipient for quotation '{qid}'."
+        )
+        auditor.record(
+            "unauthorized_action_blocked",
+            "blocked",
+            "RECIPIENT_MISMATCH",
+            thread_id=thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="send_message",
+            action_id=action_id,
         )
         return {
             "status": "blocked",
@@ -262,10 +423,27 @@ def send_quotation_message(
                 "message": msg,
             }
 
-    # Idempotency check
+    # Idempotency check (thread-scoped action identifier)
+    resolved_action_id = action_id or make_action_id(
+        "send_message",
+        qid,
+        quote_version,
+        thread_id=thread_id or approval.thread_id,
+        recipient_id=norm_recipient,
+    )
     idem_key = idempotency_key or f"{qid}:v{quote_version}:{norm_recipient}:{resolved_pdf.name}"
     existing = store.get(idem_key)
     if existing is not None:
+        auditor.record(
+            "duplicate_action_blocked",
+            "blocked",
+            "DUPLICATE_DELIVERY",
+            thread_id=thread_id or approval.thread_id,
+            quote_id=qid,
+            quote_version=quote_version,
+            action_type="send_message",
+            action_id=resolved_action_id,
+        )
         duplicate_result = dict(existing)
         duplicate_result["status"] = "duplicate_prevented"
         duplicate_result["duplicate"] = True
@@ -303,6 +481,7 @@ def send_quotation_message(
         "pdf_path": str(resolved_pdf),
         "approved_by": approval.approved_by,
         "idempotency_key": idem_key,
+        "action_id": resolved_action_id,
         "error": None,
         "message": (
             f"(simulated) Quotation '{qid}' v{quote_version} delivered to '{norm_recipient}' "
@@ -310,6 +489,18 @@ def send_quotation_message(
         ),
     }
     store.put(idem_key, result)
+    auditor.record(
+        "message_delivered_mock",
+        "allowed",
+        "MOCK_DELIVERED",
+        thread_id=thread_id or approval.thread_id,
+        quote_id=qid,
+        quote_version=quote_version,
+        action_type="send_message",
+        action_id=resolved_action_id,
+        actor=approval.approved_by,
+        details={"message_id": result["message_id"], "simulated": result["simulated"]},
+    )
     return result
 
 

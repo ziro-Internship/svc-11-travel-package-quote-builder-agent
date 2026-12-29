@@ -44,6 +44,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
+from app.guardrails import AuditLogger
 from app.llm import get_llm
 from app.nodes import _build_workflow_nodes
 from app.prompts import load_system_prompt
@@ -72,6 +73,10 @@ RAG_WORKFLOW_NODES: tuple[str, ...] = (
     "classify_intent_node",
     "retrieve_documents_node",
     "grounded_policy_response_node",
+)
+
+GUARDRAIL_WORKFLOW_NODES: tuple[str, ...] = (
+    "validate_output_node",
 )
 
 TRAVEL_WORKFLOW_NODES: tuple[str, ...] = (
@@ -106,8 +111,9 @@ def build_travel_graph(
     embedding_provider: EmbeddingProvider | None = None,
     rag_top_k: int = DEFAULT_TOP_K,
     rag_min_score: float = DEFAULT_MIN_SCORE,
+    audit_logger: AuditLogger | None = None,
 ):
-    """Build and compile the Day 10 Memory & RAG Travel Quote Builder graph."""
+    """Build and compile the Day 11 Guardrailed Travel Quote Builder graph."""
     nodes = _build_workflow_nodes(
         llm=llm,
         data_dir=data_dir,
@@ -119,10 +125,11 @@ def build_travel_graph(
         embedding_provider=embedding_provider,
         rag_top_k=rag_top_k,
         rag_min_score=rag_min_score,
+        audit_logger=audit_logger,
     )
 
     g = StateGraph(AgentState)
-    for node_name in (*RAG_WORKFLOW_NODES, *TRAVEL_WORKFLOW_NODES):
+    for node_name in (*RAG_WORKFLOW_NODES, *TRAVEL_WORKFLOW_NODES, *GUARDRAIL_WORKFLOW_NODES):
         g.add_node(node_name, nodes[node_name])
 
     # Day 10 Entry: Intent classification & conditional RAG retrieval
@@ -143,7 +150,7 @@ def build_travel_graph(
             "parse_trip_request_node": "parse_trip_request_node",
         },
     )
-    g.add_edge("grounded_policy_response_node", END)
+    g.add_edge("grounded_policy_response_node", "validate_output_node")
 
     # Request parsing & validation
     g.add_edge("parse_trip_request_node", "validate_request_node")
@@ -228,9 +235,10 @@ def build_travel_graph(
         },
     )
 
-    # Error handling & terminal node
+    # Error handling, output guardrail & terminal node
     g.add_edge("error_handler_node", "final_response_node")
-    g.add_edge("final_response_node", END)
+    g.add_edge("final_response_node", "validate_output_node")
+    g.add_edge("validate_output_node", END)
 
     return g.compile(checkpointer=checkpointer if checkpointer is not None else MemorySaver())
 
