@@ -1,34 +1,38 @@
 """The agent graphs (Days 5, 9-11).
 
-Day 9 Plan-and-Execute Travel Quotation Graph (``build_travel_graph``):
+Day 10 Memory & RAG + Day 9 Plan-and-Execute Travel Quotation Graph (``build_travel_graph``):
 
     START
-      -> parse_trip_request_node
-      -> validate_request_node
-         -> (missing info) clarification_node [interrupt] -> parse_trip_request_node
-         -> (valid) planner_node
-            -> executor_node (bounded loop)
-            -> validate_tool_results_node
-               -> (valid) finalize_itinerary_node
-                  -> calculate_price_node
-                  -> budget_validation_node
-                     -> (within budget) generate_pdf_node
-                        -> human_approval_node [interrupt]
-                           -> (approve) verify_approval_node
-                              -> send_quotation_node -> final_response_node -> END
-                           -> (revise) planner_node (new quote_version, approval invalidated)
-                           -> (reject) final_response_node -> END (no external action)
-                     -> (exceeded, retry left) planner_node
-                     -> (exceeded, max retries) error_handler_node -> final_response_node -> END
-               -> (missing rates, retry left) planner_node
-               -> (missing rates, max retries) error_handler_node -> final_response_node -> END
+      -> classify_intent_node
+         -> (policy_query) retrieve_documents_node -> grounded_policy_response_node -> END
+         -> (mixed) retrieve_documents_node -> parse_trip_request_node (context preserved)
+         -> (quotation / follow_up) parse_trip_request_node
+            -> validate_request_node
+               -> (missing info) clarification_node [interrupt] -> parse_trip_request_node
+               -> (valid) planner_node
+                  -> executor_node (bounded loop)
+                  -> validate_tool_results_node
+                     -> (valid) finalize_itinerary_node
+                        -> calculate_price_node
+                        -> budget_validation_node
+                           -> (within budget) generate_pdf_node
+                              -> human_approval_node [interrupt]
+                                 -> (approve) verify_approval_node
+                                    -> send_quotation_node -> final_response_node -> END
+                                 -> (revise) planner_node (new quote_version, approval invalidated)
+                                 -> (reject) final_response_node -> END (no external action)
+                           -> (exceeded, retry left) planner_node
+                           -> (exceeded, max retries) error_handler_node -> final_response_node -> END
+                     -> (missing rates, retry left) planner_node
+                     -> (missing rates, max retries) error_handler_node -> final_response_node -> END
 
 Starter compatibility graph (``build_graph``) is preserved so existing starter
 graph/API tests remain unbroken.
 
-Checkpointing note:
-``MemorySaver`` stores checkpoints strictly in memory for development/testing
-and does not survive application restarts.
+Checkpointing & Session Isolation note:
+``MemorySaver`` stores thread-isolated checkpoints strictly in process memory for
+development/testing and does not survive application restarts. Production
+deployments must associate each ``thread_id`` with an authenticated user session.
 """
 from __future__ import annotations
 
@@ -43,11 +47,16 @@ from langgraph.prebuilt import ToolNode
 from app.llm import get_llm
 from app.nodes import _build_workflow_nodes
 from app.prompts import load_system_prompt
+from app.rag.embeddings import EmbeddingProvider
+from app.rag.ingest import DEFAULT_VECTOR_STORE_DIR
+from app.rag.retriever import DEFAULT_MIN_SCORE, DEFAULT_TOP_K
 from app.routing import (
     route_after_budget_validation,
     route_after_executor,
     route_after_human_approval,
+    route_after_intent,
     route_after_pdf,
+    route_after_retrieval,
     route_after_send,
     route_after_tool_validation,
     route_after_validation,
@@ -58,6 +67,12 @@ from app.tools import NEEDS_APPROVAL, TOOLS
 from app.tools.messaging import ApprovalRegistry, DeliveryStore
 
 SYSTEM_PROMPT = load_system_prompt()
+
+RAG_WORKFLOW_NODES: tuple[str, ...] = (
+    "classify_intent_node",
+    "retrieve_documents_node",
+    "grounded_policy_response_node",
+)
 
 TRAVEL_WORKFLOW_NODES: tuple[str, ...] = (
     "parse_trip_request_node",
@@ -87,8 +102,12 @@ def build_travel_graph(
     approval_registry: ApprovalRegistry | None = None,
     delivery_store: DeliveryStore | None = None,
     messaging_provider: Callable[[str, Path, str], dict[str, Any]] | None = None,
+    vector_store_dir: Path | str = DEFAULT_VECTOR_STORE_DIR,
+    embedding_provider: EmbeddingProvider | None = None,
+    rag_top_k: int = DEFAULT_TOP_K,
+    rag_min_score: float = DEFAULT_MIN_SCORE,
 ):
-    """Build and compile the Day 9 Plan-and-Execute Travel Quote Builder graph."""
+    """Build and compile the Day 10 Memory & RAG Travel Quote Builder graph."""
     nodes = _build_workflow_nodes(
         llm=llm,
         data_dir=data_dir,
@@ -96,14 +115,37 @@ def build_travel_graph(
         approval_registry=approval_registry,
         delivery_store=delivery_store,
         messaging_provider=messaging_provider,
+        vector_store_dir=vector_store_dir,
+        embedding_provider=embedding_provider,
+        rag_top_k=rag_top_k,
+        rag_min_score=rag_min_score,
     )
 
     g = StateGraph(AgentState)
-    for node_name in TRAVEL_WORKFLOW_NODES:
+    for node_name in (*RAG_WORKFLOW_NODES, *TRAVEL_WORKFLOW_NODES):
         g.add_node(node_name, nodes[node_name])
 
-    # Entry & request validation
-    g.add_edge(START, "parse_trip_request_node")
+    # Day 10 Entry: Intent classification & conditional RAG retrieval
+    g.add_edge(START, "classify_intent_node")
+    g.add_conditional_edges(
+        "classify_intent_node",
+        route_after_intent,
+        {
+            "retrieve_documents_node": "retrieve_documents_node",
+            "parse_trip_request_node": "parse_trip_request_node",
+        },
+    )
+    g.add_conditional_edges(
+        "retrieve_documents_node",
+        route_after_retrieval,
+        {
+            "grounded_policy_response_node": "grounded_policy_response_node",
+            "parse_trip_request_node": "parse_trip_request_node",
+        },
+    )
+    g.add_edge("grounded_policy_response_node", END)
+
+    # Request parsing & validation
     g.add_edge("parse_trip_request_node", "validate_request_node")
     g.add_conditional_edges(
         "validate_request_node",

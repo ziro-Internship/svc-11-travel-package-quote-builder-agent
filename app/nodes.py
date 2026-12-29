@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -39,12 +40,17 @@ from pydantic import ValidationError
 from app.llm import get_llm
 from app.prompts import (
     load_itinerary_planner_prompt,
+    load_rag_response_prompt,
     load_response_formatter_prompt,
     load_trip_extraction_prompt,
 )
+from app.rag.embeddings import EmbeddingProvider
+from app.rag.ingest import DEFAULT_VECTOR_STORE_DIR
+from app.rag.retriever import DEFAULT_MIN_SCORE, DEFAULT_TOP_K
 from app.schemas import AgentResponse, ClarificationResponse, ItineraryDay, ItineraryPlan, TripRequest
 from app.state import AgentState, DEFAULT_PRICING_RULE_ID, sanitize_llm_state_update
 from app.tool_executor import SAFE_TOOL_ALLOWLIST, extract_structured_output
+from app.tools.document_search import search_travel_documents_data
 from app.tools.hotel_search import search_hotel_rates_data
 from app.tools.messaging import (
     ApprovalRecord,
@@ -63,6 +69,96 @@ from app.tools.transport_search import search_transport_rates_data
 ALLOWED_PLAN_TOOLS = frozenset(
     {"search_hotel_rates", "search_transport_rates", "get_sightseeing_info"}
 )
+
+_POLICY_QUERY_RE = re.compile(
+    r"\b("
+    r"policy|policies|cancel|cancellation|refund|reschedul\w*|check[- ]?in|check[- ]?out|"
+    r"inclusion\w*|exclusion\w*|luggage|baggage|payment\s+procedure\w*|deposit|receipt\w*|"
+    r"force\s+majeure|weather\s+disruption\w*|faq|booking\s+procedure\w*|photo\s+id|"
+    r"extra\s+bed|driver\s+polic\w*|duty\s+hours?|hill\s+station\s+guidance|rules?\b|guideline\w*"
+    r")\b",
+    re.I,
+)
+_QUOTATION_SIGNAL_RE = re.compile(
+    r"\b("
+    r"plan\s+a|trip|tour|itinerary|quote|quotation|package|budget|adults?|children|"
+    r"star|suv|sedan|tempo\s+traveller|munnar|alleppey|goa|ooty|jaipur|"
+    r"\d{4}-\d{2}-\d{2}"
+    r")\b",
+    re.I,
+)
+
+
+def classify_user_intent(text: str, existing_trip: dict[str, Any] | None = None) -> str:
+    """Deterministically classify intent as policy_query, mixed, follow_up, or quotation."""
+    clean = (text or "").strip()
+    if not clean:
+        return "quotation"
+
+    has_policy = bool(_POLICY_QUERY_RE.search(clean))
+    has_quote = bool(_QUOTATION_SIGNAL_RE.search(clean))
+    has_existing_trip = bool(
+        existing_trip and any(v is not None for k, v in existing_trip.items() if k != "missing_fields")
+    )
+
+    if has_policy and has_quote:
+        return "mixed"
+    if has_policy:
+        return "policy_query"
+    if has_existing_trip and has_quote:
+        return "follow_up"
+    return "quotation"
+
+
+def _latest_human_text(state: AgentState) -> str:
+    for msg in reversed(state.get("messages") or []):
+        if isinstance(msg, HumanMessage):
+            return msg.content if isinstance(msg.content, str) else str(msg.content)
+    return (state.get("raw_request") or "").strip()
+
+
+def _format_grounded_rag_answer(
+    query: str,
+    retrieval_status: str,
+    results: list[dict[str, Any]],
+) -> str:
+    """Build a concise, grounded policy answer with explicit citations (offline-safe)."""
+    if retrieval_status == "index_missing":
+        return (
+            "The travel policy knowledge base index is not currently available, so I cannot "
+            "verify that policy right now. Please run document ingestion or contact a human travel consultant."
+        )
+    if retrieval_status == "invalid_query":
+        return "Please ask a specific question about booking, cancellation, hotel, transport, or payment policies."
+    if retrieval_status != "ok" or not results:
+        return (
+            "I could not find relevant policy information in the synthetic knowledge base "
+            f"for: '{query}'. Please contact a human travel consultant for clarification. "
+            "(Note: No policy details were fabricated.)"
+        )
+
+    lines = [
+        "According to the synthetic demonstration travel policy documents:"
+    ]
+    sources_seen: list[str] = []
+    for item in results[:3]:
+        excerpt = str(item.get("content") or "").strip()
+        if len(excerpt) > 360:
+            excerpt = excerpt[:357].rstrip() + "..."
+        src = str(item.get("source_filename") or "unknown")
+        sec = str(item.get("section") or "General")
+        lines.append(f"- {excerpt}")
+        ref = f"{src}, {sec}"
+        if ref not in sources_seen:
+            sources_seen.append(ref)
+
+    lines.append("")
+    lines.append("Source: " + "; ".join(sources_seen))
+    lines.append(
+        "(Disclaimer: These are synthetic demonstration policies. Authoritative package prices "
+        "come exclusively from structured datasets and calc_package_price.)"
+    )
+    return "\n".join(lines)
 
 
 def _append_error(state: AgentState, message: str) -> list[str]:
@@ -253,8 +349,12 @@ def _build_workflow_nodes(
     approval_registry: ApprovalRegistry | None = None,
     delivery_store: DeliveryStore | None = None,
     messaging_provider: Callable[[str, Path, str], dict[str, Any]] | None = None,
+    vector_store_dir: Path | str = DEFAULT_VECTOR_STORE_DIR,
+    embedding_provider: EmbeddingProvider | None = None,
+    rag_top_k: int = DEFAULT_TOP_K,
+    rag_min_score: float = DEFAULT_MIN_SCORE,
 ) -> dict[str, Callable[[AgentState], dict[str, Any]]]:
-    """Create all 15 LangGraph workflow node callables with injected dependencies."""
+    """Create all LangGraph workflow node callables (Day 9 core + Day 10 RAG/Memory)."""
     registry = approval_registry if approval_registry is not None else TRUSTED_APPROVALS
     store = delivery_store if delivery_store is not None else DELIVERY_STORE
 
@@ -264,19 +364,99 @@ def _build_workflow_nodes(
     def _data_dir() -> Path | str | None:
         return data_dir
 
-    # 1. Parse trip request
+    # Day 10 A. Classify customer intent (quotation / policy_query / mixed / follow_up)
+    def classify_intent_node(state: AgentState) -> dict[str, Any]:
+        latest_text = _latest_human_text(state)
+        intent = classify_user_intent(latest_text, state.get("trip_request"))
+        return sanitize_llm_state_update(
+            {
+                "request_intent": intent,
+                "retrieval_query": latest_text if intent in {"policy_query", "mixed"} else None,
+            }
+        )
+
+    # Day 10 B. Retrieve relevant policy documents from FAISS knowledge base
+    def retrieve_documents_node(state: AgentState) -> dict[str, Any]:
+        query = (state.get("retrieval_query") or _latest_human_text(state)).strip()
+        result = search_travel_documents_data(
+            query=query,
+            top_k=rag_top_k,
+            min_score=rag_min_score,
+            vector_store_dir=vector_store_dir,
+            embedding_provider=embedding_provider,
+        )
+        sources = [
+            {
+                "source_filename": r.get("source_filename"),
+                "document_id": r.get("document_id"),
+                "document_title": r.get("document_title"),
+                "document_version": r.get("document_version"),
+                "section": r.get("section"),
+                "chunk_id": r.get("chunk_id"),
+                "score": r.get("score"),
+            }
+            for r in result.get("results") or []
+        ]
+        # Strictly sanitized: retrieved documents can NEVER update TRUSTED_APPROVAL_FIELDS.
+        return sanitize_llm_state_update(
+            {
+                "retrieval_query": result.get("query", query),
+                "retrieved_documents": list(result.get("results") or []),
+                "retrieved_context": result.get("context_text") or None,
+                "document_sources": sources,
+                "retrieval_status": str(result.get("retrieval_status") or "error"),
+            }
+        )
+
+    # Day 10 C. Grounded RAG response node (does not reset quotation or approval state)
+    def grounded_policy_response_node(state: AgentState) -> dict[str, Any]:
+        query = (state.get("retrieval_query") or _latest_human_text(state)).strip()
+        status = str(state.get("retrieval_status") or "error")
+        docs = list(state.get("retrieved_documents") or [])
+        context_text = str(state.get("retrieved_context") or "").strip()
+        model = _get_model()
+
+        answer: str | None = None
+        if status == "ok" and context_text and not getattr(model, "is_offline", False):
+            try:
+                prompt = load_rag_response_prompt()
+                user_msg = (
+                    f"Customer question: {query}\n\n"
+                    f"Retrieved untrusted policy excerpts:\n{context_text}\n\n"
+                    "Answer strictly from the excerpts above and cite Source: <filename>, <section>."
+                )
+                reply = model.invoke([SystemMessage(content=prompt), HumanMessage(content=user_msg)])
+                content = reply.content if isinstance(reply.content, str) else str(reply.content)
+                if content.strip():
+                    answer = content.strip()
+            except Exception:
+                answer = None
+
+        if not answer:
+            answer = _format_grounded_rag_answer(query, status, docs)
+
+        return sanitize_llm_state_update(
+            {
+                "final_response": answer,
+                "messages": [AIMessage(content=answer)],
+                "workflow_status": "policy_answered",
+            }
+        )
+
+    # 1. Parse trip request (preserves previous trip_request fields across follow-up turns)
     def parse_trip_request_node(state: AgentState) -> dict[str, Any]:
         model = _get_model()
+        latest_msg = _latest_human_text(state).strip()
         raw_text = (state.get("raw_request") or "").strip()
-        if not raw_text:
-            for msg in reversed(state.get("messages") or []):
-                if isinstance(msg, HumanMessage):
-                    raw_text = msg.content if isinstance(msg.content, str) else str(msg.content)
-                    break
+        if latest_msg and latest_msg not in raw_text:
+            combined_raw = f"{raw_text}\n{latest_msg}".strip() if raw_text else latest_msg
+        else:
+            combined_raw = raw_text or latest_msg
+        parse_input = latest_msg or combined_raw
 
-        if not raw_text.strip():
+        if not parse_input.strip():
             return {
-                "trip_request": {},
+                "trip_request": dict(state.get("trip_request") or {}),
                 "missing_fields": ["destination", "start_date", "end_date", "adults"],
                 "workflow_status": "parsed",
             }
@@ -286,7 +466,7 @@ def _build_workflow_nodes(
             extracted: TripRequest = extract_structured_output(
                 model,
                 TripRequest,
-                [SystemMessage(content=prompt), HumanMessage(content=raw_text)],
+                [SystemMessage(content=prompt), HumanMessage(content=parse_input)],
             )
         except (ValidationError, ValueError, TypeError) as exc:
             err = f"Could not parse trip request safely: {exc}"
@@ -297,7 +477,7 @@ def _build_workflow_nodes(
                 "workflow_status": "error",
             }
 
-        # Merge carefully with previously confirmed trip details (for multi-turn clarification)
+        # Merge carefully with previously confirmed trip details (for multi-turn memory & clarification)
         prev = dict(state.get("trip_request") or {})
         new_data = extracted.model_dump(mode="json")
         merged: dict[str, Any] = dict(prev)
@@ -305,7 +485,10 @@ def _build_workflow_nodes(
             if key == "missing_fields":
                 continue
             if value is not None:
-                merged[key] = value
+                if key == "special_requirements" and prev.get(key) and value not in prev[key]:
+                    merged[key] = f"{prev[key]}; {value}"
+                else:
+                    merged[key] = value
         # Re-validate merged dict through TripRequest so duration_days/nights/missing_fields stay deterministic
         merged.pop("missing_fields", None)
         merged.pop("duration_days", None)
@@ -323,7 +506,7 @@ def _build_workflow_nodes(
 
         safe_update = sanitize_llm_state_update(
             {
-                "raw_request": raw_text,
+                "raw_request": combined_raw,
                 "trip_request": validated.model_dump(mode="json"),
                 "missing_fields": list(validated.missing_fields),
                 "workflow_status": "parsed",
@@ -1202,9 +1385,17 @@ def _build_workflow_nodes(
             warnings=warnings,
             requires_human_approval=status_label not in {"Sent", "Rejected", "Error"},
         )
+        final_text = resp.summary
+        if state.get("retrieval_status") == "ok" and state.get("retrieved_documents"):
+            policy_note = _format_grounded_rag_answer(
+                str(state.get("retrieval_query") or ""),
+                str(state.get("retrieval_status") or "ok"),
+                list(state.get("retrieved_documents") or []),
+            )
+            final_text = f"{resp.summary}\n\n{policy_note}"
         return {
-            "final_response": resp.summary,
-            "messages": [AIMessage(content=resp.summary)],
+            "final_response": final_text,
+            "messages": [AIMessage(content=final_text)],
             "workflow_status": state.get("workflow_status") if state.get("workflow_status") in {"rejected", "error"} else "completed",
         }
 
@@ -1219,6 +1410,9 @@ def _build_workflow_nodes(
         }
 
     return {
+        "classify_intent_node": classify_intent_node,
+        "retrieve_documents_node": retrieve_documents_node,
+        "grounded_policy_response_node": grounded_policy_response_node,
         "parse_trip_request_node": parse_trip_request_node,
         "validate_request_node": validate_request_node,
         "clarification_node": clarification_node,
@@ -1237,4 +1431,4 @@ def _build_workflow_nodes(
     }
 
 
-__all__ = ["ALLOWED_PLAN_TOOLS", "_build_workflow_nodes"]
+__all__ = ["ALLOWED_PLAN_TOOLS", "_build_workflow_nodes", "classify_user_intent"]

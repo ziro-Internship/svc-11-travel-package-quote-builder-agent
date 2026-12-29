@@ -1,6 +1,7 @@
 """Your agent's tools (Days 6-7). Add each new tool to TOOLS."""
 from app.tools.calendar_tool import create_calendar_event
 from app.tools.database_lookup import database_lookup
+from app.tools.document_search import search_travel_documents
 from app.tools.example_tool import lookup_record
 from app.tools.hotel_search import search_hotel_rates
 from app.tools.messaging import send_message
@@ -17,6 +18,7 @@ TOOLS = [
     search_hotel_rates,
     search_transport_rates,
     get_sightseeing_info,
+    search_travel_documents,
     calc_package_price,
     generate_quote_pdf,
     create_payment_link,

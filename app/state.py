@@ -47,6 +47,14 @@ class AgentState(TypedDict, total=False):
     request_id: str
     raw_request: str
     recipient_id: str
+    request_intent: str  # "quotation" | "policy_query" | "mixed" | "follow_up"
+
+    # --- RAG document retrieval (JSON-serializable, bounded per turn) ---
+    retrieval_query: str | None
+    retrieved_documents: list[dict[str, Any]]
+    retrieved_context: str | None
+    document_sources: list[dict[str, Any]]
+    retrieval_status: str
 
     # --- Customer requirements ---
     trip_request: dict[str, Any]
@@ -148,6 +156,12 @@ def create_initial_state(
         "request_id": req_id,
         "raw_request": raw_text,
         "recipient_id": recipient_id,
+        "request_intent": "quotation",
+        "retrieval_query": None,
+        "retrieved_documents": [],
+        "retrieved_context": None,
+        "document_sources": [],
+        "retrieval_status": "not_run",
         "trip_request": {},
         "destination_id": None,
         "missing_fields": [],

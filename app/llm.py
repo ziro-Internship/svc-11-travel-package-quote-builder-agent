@@ -88,6 +88,27 @@ _IGNORED_DEST_WORDS = frozenset(
 )
 
 
+_WORD_NUMBERS: dict[str, int] = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+}
+
+
+def _to_int_token(token: str) -> int | None:
+    low = token.strip().lower()
+    if low.isdigit():
+        return int(low)
+    return _WORD_NUMBERS.get(low)
+
+
 def _offline_extract(schema: type[SchemaT], text: str) -> SchemaT:
     """Rule-based offline extraction strictly for deterministic tests/demos."""
     from app.schemas import TripRequest
@@ -144,13 +165,25 @@ def _offline_extract(schema: type[SchemaT], text: str) -> SchemaT:
                         data["start_date"] = start_iso
                         data["end_date"] = end_iso
 
-        adults_match = re.search(r"\b(\d+)\s+adults?\b", text, re.I)
+        adults_match = re.search(
+            r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+adults?\b",
+            text,
+            re.I,
+        )
         if adults_match:
-            data["adults"] = int(adults_match.group(1))
+            parsed_adults = _to_int_token(adults_match.group(1))
+            if parsed_adults:
+                data["adults"] = parsed_adults
 
-        children_match = re.search(r"\b(\d+)\s+child(?:ren)?\b", text, re.I)
+        children_match = re.search(
+            r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+child(?:ren)?\b",
+            text,
+            re.I,
+        )
         if children_match:
-            data["children"] = int(children_match.group(1))
+            parsed_children = _to_int_token(children_match.group(1))
+            if parsed_children is not None:
+                data["children"] = parsed_children
 
         budget_match = re.search(
             r"(?:budget(?:\s+of|\s+is)?\s*|within\s*)(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d{1,2})?)",
@@ -160,9 +193,11 @@ def _offline_extract(schema: type[SchemaT], text: str) -> SchemaT:
         if budget_match:
             data["budget"] = budget_match.group(1).replace(",", "")
 
-        cat_match = re.search(r"\b([1-5])[- ]?star\b", text, re.I)
+        cat_match = re.search(r"\b([1-5]|one|two|three|four|five)[- ]?star\b", text, re.I)
         if cat_match:
-            data["hotel_category"] = f"{cat_match.group(1)}-Star"
+            parsed_star = _to_int_token(cat_match.group(1))
+            if parsed_star:
+                data["hotel_category"] = f"{parsed_star}-Star"
 
         for vehicle in ("Tempo Traveller", "SUV", "Sedan", "Hatchback"):
             if re.search(rf"\b{re.escape(vehicle)}\b", text, re.I):

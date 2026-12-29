@@ -16,6 +16,13 @@ python-dotenv>=1.0
 # Documents
 reportlab>=4.0
 
+# Day 10 RAG (local FAISS vector store + chunking; no unsafe pickle)
+langchain-text-splitters>=1.0
+faiss-cpu>=1.8
+numpy>=1.25
+# Optional neural embeddings (lazy-loaded when installed):
+# sentence-transformers>=3.0
+
 # Data, evals, tests
 faker>=30.0
 pyyaml>=6.0

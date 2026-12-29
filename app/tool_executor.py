@@ -18,6 +18,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.tools import NEEDS_APPROVAL
 from app.tools.database_lookup import database_lookup
+from app.tools.document_search import search_travel_documents
 from app.tools.hotel_search import search_hotel_rates
 from app.tools.pdf_generator import generate_quote_pdf
 from app.tools.price_calculator import calc_package_price
@@ -34,6 +35,11 @@ SAFE_TOOLS: list[BaseTool] = [
     get_sightseeing_info,
     calc_package_price,
     generate_quote_pdf,
+]
+
+# Day 10 read-only RAG document search tools (kept separate to preserve Day 8 SAFE_TOOLS contract)
+RAG_TOOLS: list[BaseTool] = [
+    search_travel_documents,
 ]
 
 SAFE_TOOL_MAP: dict[str, BaseTool] = {t.name: t for t in SAFE_TOOLS}
@@ -235,6 +241,7 @@ def execute_tool_calls(
 
 __all__ = [
     "APPROVAL_GATED_TOOLS",
+    "RAG_TOOLS",
     "SAFE_TOOLS",
     "SAFE_TOOL_ALLOWLIST",
     "SAFE_TOOL_MAP",

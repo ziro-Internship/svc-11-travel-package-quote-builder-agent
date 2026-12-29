@@ -72,6 +72,11 @@ def load_response_formatter_prompt() -> str:
     return load_prompt("response_formatter")
 
 
+def load_rag_response_prompt() -> str:
+    """Load the grounded RAG policy response prompt."""
+    return load_prompt("rag_response")
+
+
 def list_prompts(prompts_dir: Path | str | None = None) -> list[str]:
     """Return sorted list of available prompt stems in the prompts directory."""
     base_dir = Path(prompts_dir).resolve() if prompts_dir is not None else PROMPTS_DIR.resolve()
@@ -85,6 +90,7 @@ __all__ = [
     "list_prompts",
     "load_itinerary_planner_prompt",
     "load_prompt",
+    "load_rag_response_prompt",
     "load_response_formatter_prompt",
     "load_system_prompt",
     "load_trip_extraction_prompt",

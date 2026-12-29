@@ -10,6 +10,22 @@ from __future__ import annotations
 from app.state import AgentState
 
 
+def route_after_intent(state: AgentState) -> str:
+    """Route after classify_intent_node (Day 10 RAG + Memory routing)."""
+    intent = str(state.get("request_intent") or "quotation").strip().lower()
+    if intent in {"policy_query", "mixed"}:
+        return "retrieve_documents_node"
+    return "parse_trip_request_node"
+
+
+def route_after_retrieval(state: AgentState) -> str:
+    """Route after retrieve_documents_node."""
+    intent = str(state.get("request_intent") or "policy_query").strip().lower()
+    if intent == "mixed":
+        return "parse_trip_request_node"
+    return "grounded_policy_response_node"
+
+
 def route_after_validation(state: AgentState) -> str:
     """Route after validate_request_node."""
     if state.get("workflow_status") == "error":
@@ -117,7 +133,9 @@ __all__ = [
     "route_after_budget_validation",
     "route_after_executor",
     "route_after_human_approval",
+    "route_after_intent",
     "route_after_pdf",
+    "route_after_retrieval",
     "route_after_send",
     "route_after_tool_validation",
     "route_after_validation",

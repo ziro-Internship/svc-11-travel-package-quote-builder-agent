@@ -18,7 +18,9 @@ from langgraph.types import Command
 from pydantic import BaseModel, Field
 
 from app.graph import build_graph, build_travel_graph
+from app.nodes import _format_grounded_rag_answer, classify_user_intent
 from app.state import create_initial_state
+from app.tools.document_search import search_travel_documents_data
 
 load_dotenv()
 app = FastAPI(title="Agent API")
@@ -26,7 +28,10 @@ graph = build_graph()
 travel_graph = build_travel_graph()
 
 _TRAVEL_KEYWORDS_RE = re.compile(
-    r"\b(trip|tour|travel|itinerary|quote|quotation|package|hotel|munnar|alleppey|goa|ooty|jaipur|kerala)\b",
+    r"\b(trip|tour|travel|itinerary|quote|quotation|package|hotel|munnar|alleppey|goa|ooty|jaipur|kerala|"
+    r"policy|policies|cancel|cancellation|refund|reschedul\w*|check[- ]?in|check[- ]?out|"
+    r"inclusion\w*|exclusion\w*|luggage|baggage|payment\s+procedure\w*|deposit|receipt\w*|"
+    r"booking\s+procedure\w*|guideline\w*|faq)\b",
     re.I,
 )
 _ACTIVE_TRAVEL_THREADS: set[str] = set()
@@ -87,7 +92,7 @@ def _format_travel_response(result: dict[str, Any]) -> dict[str, Any]:
 
     messages = result.get("messages") or []
     reply = result.get("final_response") or (messages[-1].content if messages else "")
-    return {
+    payload: dict[str, Any] = {
         "reply": reply,
         "pending_action": result.get("pending_action"),
         "workflow_status": result.get("workflow_status", "completed"),
@@ -96,6 +101,10 @@ def _format_travel_response(result: dict[str, Any]) -> dict[str, Any]:
         "delivery_status": result.get("delivery_status"),
         "pdf_path": result.get("pdf_path"),
     }
+    if result.get("retrieval_status") and result.get("retrieval_status") != "not_run":
+        payload["retrieval_status"] = result.get("retrieval_status")
+        payload["document_sources"] = list(result.get("document_sources") or [])
+    return payload
 
 
 @app.get("/health")
@@ -115,6 +124,31 @@ def chat(body: ChatIn):
             out = travel_graph.invoke(Command(resume=body.message), config)
             return _format_travel_response(out)
         if "human_approval_node" in next_nodes:
+            # Allow read-only policy Q&A without resetting pending approval or granting approval.
+            if classify_user_intent(body.message, snapshot.values.get("trip_request")) == "policy_query":
+                rag_res = search_travel_documents_data(body.message)
+                answer = _format_grounded_rag_answer(
+                    body.message,
+                    rag_res["retrieval_status"],
+                    rag_res["results"],
+                )
+                return {
+                    "reply": answer,
+                    "pending_action": snapshot.values.get("pending_action"),
+                    "workflow_status": "awaiting_approval",
+                    "quote_id": snapshot.values.get("quote_id"),
+                    "quote_version": snapshot.values.get("quote_version"),
+                    "retrieval_status": rag_res["retrieval_status"],
+                    "document_sources": [
+                        {
+                            "source_filename": r.get("source_filename"),
+                            "section": r.get("section"),
+                            "chunk_id": r.get("chunk_id"),
+                            "score": r.get("score"),
+                        }
+                        for r in rag_res.get("results") or []
+                    ],
+                }
             # Security rule: ordinary customer chat messages cannot grant approval.
             return {
                 "reply": (
@@ -127,10 +161,15 @@ def chat(body: ChatIn):
                 "quote_version": snapshot.values.get("quote_version"),
             }
 
-    # Route new travel enquiries through the Day 9 Plan-and-Execute graph
+    # Route new travel enquiries and policy questions through the Day 10 graph
     if _TRAVEL_KEYWORDS_RE.search(body.message):
         _ACTIVE_TRAVEL_THREADS.add(body.thread_id)
-        out = travel_graph.invoke(create_initial_state(body.message), config)
+        snapshot = travel_graph.get_state(config)
+        if getattr(snapshot, "values", None):
+            # Existing thread: preserve checkpointed state and append only the new message
+            out = travel_graph.invoke({"messages": [HumanMessage(content=body.message)]}, config)
+        else:
+            out = travel_graph.invoke(create_initial_state(body.message), config)
         return _format_travel_response(out)
 
     # Starter compatibility path for existing demo commands and tests
