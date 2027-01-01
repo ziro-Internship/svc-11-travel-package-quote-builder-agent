@@ -1,4 +1,4 @@
-/* TravelQuote AI — Customer Web Chat Controller (Day 12 Stabilized)
+/* TravelQuote AI — Customer Web Chat Controller
  *
  * Security notes:
  * - All user messages, assistant responses, citations, catalog cards, itineraries,
@@ -27,6 +27,9 @@
       const cleaned = value.trim();
       if (cleaned === "undefined" || cleaned === "null" || cleaned === "[object Object]") {
         return fb;
+      }
+      if (/traceback\s+\(most recent call last\)/i.test(cleaned)) {
+        return fb || "An internal error occurred while processing your request. Please try again.";
       }
       return cleaned;
     }

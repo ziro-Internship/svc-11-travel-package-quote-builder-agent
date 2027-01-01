@@ -767,3 +767,36 @@ python scripts/demo_channel.py
 - External WhatsApp delivery and payment requests remain strictly mocked/sandboxed.
 - Browser `sessionStorage` stores only the opaque `thread_id` for tab reload convenience; no API keys, admin tokens, or personal data are stored in `localStorage`.
 - Production deployments must use persistent storage, HTTPS/TLS (`Secure` cookies), and SSO/JWT/RBAC authentication.
+
+---
+
+## Day 13: Application Polish, Edge Case Handling, Error Recovery & Regression Testing
+
+Day 13 hardens TravelQuote AI across API validation, natural language edge cases, centralized error handling, bounded retries, tool/RAG/PDF resilience, approval guardrails, and frontend error safety.
+
+### Bounded Retry Configuration (`app/retry.py`)
+
+Only transient failures (timeouts, temporary network errors, HTTP `429` rate limits, HTTP `5xx` server errors, and `TransientError`) are retried. Permanent failures (invalid credentials, HTTP `400`/`401`/`403`/`404`/`422`, validation errors, permission errors, missing files) and non-idempotent external actions (`idempotent=False`) are **never** retried automatically.
+
+| Environment Variable | Default | Description |
+|---|---|---|
+| `RETRY_MAX_ATTEMPTS` | `3` | Maximum attempts including the initial call |
+| `RETRY_INITIAL_DELAY` | `1.0` | Initial backoff delay in seconds |
+| `RETRY_BACKOFF_MULTIPLIER` | `2.0` | Exponential backoff multiplier |
+| `RETRY_MAX_DELAY` | `8.0` | Maximum delay cap in seconds (also caps `Retry-After`) |
+
+### Key Reliability & Security Enhancements
+
+- **Input validation:** Enforces non-empty/bounded messages, valid traveller counts and consistency (`total_travellers == adults + children`), finite positive budgets (rejecting `NaN`/`Infinity`), valid date ranges, and optional past-date rejection (`reject_past_dates=True`).
+- **Natural language edge cases:** Handles `"Plan a trip to Munnr."` (typo suggestions), `"Make it a 3-day trip."` (duration update without overwriting travellers), `"Actually, I want Goa instead of Munnar."` (destination swap preserving saved trip fields), `"I don't know my travel dates yet."`, `"Suggest somewhere within my budget."`, and `"Cancel my previous request."` / `"Start a new trip."`.
+- **Centralized error responses:** Returns consistent JSON error payloads with `error_code` and safe customer-facing `detail` messages (no stack traces or secrets exposed).
+- **Data, RAG & PDF resilience:** Handles malformed CSV files, duplicate primary keys, corrupted/out-of-sync FAISS indexes, and cleans up partially written PDFs on generation errors.
+- **Frontend safety:** Filters accidental stack traces, `[object Object]`, `undefined`, and `NaN` in `chat.js`, and adds bounded request timeouts (`AbortController`) to `admin.js`.
+
+### Running Reliability & Full Regression Tests
+
+```powershell
+.venv\Scripts\python.exe -m pip check
+.venv\Scripts\python.exe -m pytest -q tests/test_edge_cases.py tests/test_error_handling.py tests/test_retries.py tests/test_security.py
+.venv\Scripts\python.exe -m pytest -q --tb=long
+```

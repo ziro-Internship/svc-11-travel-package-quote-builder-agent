@@ -1,12 +1,12 @@
-"""Regression tests for Day 12 stabilization fixes.
+"""Regression tests for multi-turn customer quotation workflows and response contracts.
 
 Covers:
-- Five-member travel plan requests (fresh session & follow-up updates)
-- Natural-language traveller count extraction (never assuming all members are adults)
-- Preliminary and quotation-backed day-wise itinerary requests
-- Standardized response contract fields (reply always str, structured JSON arrays)
-- Complete 12-step customer workflow through FastAPI endpoints
-- Frontend JS safe DOM rendering check (via Node.js when available)
+- Natural-language traveller count and composition extraction
+- Nested and structured content block text extraction
+- Canonical travel workflow intent classification
+- Session isolation for independent five-member trip requests
+- End-to-end 12-step customer workflow and response schema contracts
+- Safe frontend DOM rendering without raw object coercion (when Node.js is available)
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from app.nodes import classify_intent
 from app.tools.messaging import ApprovalRegistry, DeliveryStore
 from scripts.demo_end_to_end import seed_synthetic_dataset
 
-ADMIN_TOKEN = "day12-stabilization-admin-token"
+ADMIN_TOKEN = "customer-workflow-admin-token"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -124,7 +124,7 @@ def test_extract_text_content_handles_nested_and_structured_blocks():
     assert extract_text_content(None) == ""
 
 
-def test_classify_new_day12_intents():
+def test_classify_travel_workflow_intents():
     trip = {"destination": "Munnar", "duration_days": 5, "adults": 4}
     assert classify_intent("Give me a travel plan for five members.") == "NEW_TRIP_REQUEST"
     assert classify_intent("Make it five members.", trip) == "TRAVELLER_COUNT_UPDATE"

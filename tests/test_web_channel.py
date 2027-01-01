@@ -1,4 +1,15 @@
-"""Automated tests for the Day 12 Web Chat Channel UI, assets, auth, and security."""
+"""Automated tests for the web chat interface, static assets, authentication, and security.
+
+Covers:
+- Serving customer web chat UI, admin auth gate, and static CSS/JS assets
+- Ensuring outputs/ directory is not publicly mounted
+- Health check endpoint contract
+- Rejecting empty, whitespace-only, and invalid chat inputs
+- Session creation, isolation, and CSRF enforcement for cookie sessions
+- Admin endpoints failing closed when unconfigured and rejecting invalid tokens
+- Safe backend error responses without leaking stack traces
+- Frontend static checks preventing innerHTML usage and hardcoded secrets
+"""
 from __future__ import annotations
 
 import os

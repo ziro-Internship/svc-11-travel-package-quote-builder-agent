@@ -105,6 +105,13 @@ class TripRequest(BaseModel):
             raise ValueError("Traveller count cannot be a boolean.")
         return value
 
+    @field_validator("budget", mode="after")
+    @classmethod
+    def _reject_non_finite_budget(cls, value: Decimal | None) -> Decimal | None:
+        if value is not None and not value.is_finite():
+            raise ValueError("Budget must be a finite positive number.")
+        return value
+
     @field_validator("currency")
     @classmethod
     def _validate_currency(cls, value: str) -> str:

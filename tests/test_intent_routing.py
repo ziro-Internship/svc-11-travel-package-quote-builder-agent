@@ -1,4 +1,15 @@
-"""Regression tests for Day 12 intent classification, hotel search, and conversation routing."""
+"""Regression tests for intent classification, catalog lookup, and conversation routing.
+
+Covers:
+- Canonical intent classification across travel, catalog, policy, and control queries
+- Conditional workflow routing via route_after_intent
+- Greetings and incomplete new trip request clarifications
+- Hotel search, hotel rate lookup, ambiguous hotel queries, and preference updates
+- Preserving previously supplied travel dates during rate searches
+- Preserving awaiting-approval state during independent questions while blocking chat approvals
+- Cross-session isolation between customers
+- Direct LangGraph invocation routing for hotel and sightseeing queries
+"""
 from __future__ import annotations
 
 import os
@@ -19,7 +30,7 @@ from app.tools.messaging import ApprovalRegistry, DeliveryStore
 from app.tools.price_calculator import calc_package_price_data
 from scripts.demo_end_to_end import seed_synthetic_dataset
 
-ADMIN_TOKEN = "day12-routing-admin-token"
+ADMIN_TOKEN = "intent-routing-admin-token"
 
 
 @pytest.fixture()

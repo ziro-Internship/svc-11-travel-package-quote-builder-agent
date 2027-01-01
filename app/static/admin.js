@@ -39,6 +39,18 @@
     return node;
   }
 
+  const REQUEST_TIMEOUT_MS = 30000;
+
+  async function fetchWithTimeout(url, options) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
   function showError(msg) {
     els.adminErrorText.textContent = msg;
     els.adminError.hidden = false;
@@ -105,7 +117,7 @@
       };
       if (state.csrfToken) headers["X-CSRF-Token"] = state.csrfToken;
 
-      const res = await fetch("/approve", {
+      const res = await fetchWithTimeout("/approve", {
         method: "POST",
         credentials: "same-origin",
         headers,
@@ -166,7 +178,7 @@
       };
       if (state.csrfToken) headers["X-CSRF-Token"] = state.csrfToken;
 
-      const res = await fetch("/api/admin/payments/authorize", {
+      const res = await fetchWithTimeout("/api/admin/payments/authorize", {
         method: "POST",
         credentials: "same-origin",
         headers,
@@ -295,7 +307,7 @@
   async function loadQuotations() {
     hideError();
     try {
-      const res = await fetch("/api/admin/quotations", {
+      const res = await fetchWithTimeout("/api/admin/quotations", {
         method: "GET",
         credentials: "same-origin",
         headers: { "Accept": "application/json" },
@@ -353,7 +365,7 @@
 
     els.loginSubmitBtn.disabled = true;
     try {
-      const res = await fetch("/api/admin/login", {
+      const res = await fetchWithTimeout("/api/admin/login", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },

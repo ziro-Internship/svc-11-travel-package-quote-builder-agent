@@ -532,6 +532,12 @@ def generate_quote_pdf_data(
         )
         doc.build(elements)
     except Exception as exc:
+        # Clean up any partially written PDF so it is never treated as valid.
+        try:
+            if target_path.exists():
+                target_path.unlink(missing_ok=True)
+        except OSError:
+            pass
         return {
             "status": "error",
             "pdf_path": None,

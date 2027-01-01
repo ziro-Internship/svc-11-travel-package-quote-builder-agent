@@ -235,14 +235,14 @@ def extract_traveller_details(text: str) -> dict[str, int | None]:
     # Unspecified adult/child composition: "5 members", "family of five", "increase traveller count to six"
     total_patterns = (
         rf"\b(?:family|group|party|team)\s+of\s+({_NUM_TOKEN})\b",
-        rf"\b(?:increase|change|update|make|set)\b.{{0,25}}\b(?:to|it)\s+({_NUM_TOKEN})(?!\s*[- ]?\s*(?:star|days?|nights?|inr|rs|km|hrs?|hours?)\b)\b(?:\s+(?:members?|people|persons?|guests?|travellers?|travelers?|pax))?",
+        rf"\b(?:increase|change|update|make|set)\b(?![^.?\n]{{0,20}}\b(?:hotel|room|budget|price|cost|star|trip\s+duration|duration)\b).{{0,25}}\b(?:to|it)\s+({_NUM_TOKEN})(?!\s*[- ]?\s*(?:star|days?|nights?|inr|rs|km|hrs?|hours?|rooms?|k|lakhs?)\b)\b(?:\s+(?:members?|people|persons?|guests?|travellers?|travelers?|pax))?",
         rf"\b({_NUM_TOKEN})\s+(?:members?|people|persons?|guests?|travellers?|travelers?|pax)\b",
     )
     for pat in total_patterns:
         m = re.search(pat, clean, re.I)
         if m:
             val = _to_int_token(m.group(1))
-            if val and val >= 1:
+            if val and 1 <= val <= 100:
                 out["total_travellers"] = val
                 break
 
@@ -437,3 +437,39 @@ def get_llm():
     from langchain.chat_models import init_chat_model
 
     return init_chat_model(model, temperature=0)
+
+
+def invoke_llm_with_retry(
+    llm: Any,
+    messages: list[BaseMessage],
+    *,
+    config: Any | None = None,
+    sleep_fn: Any | None = None,
+) -> AIMessage:
+    """Invoke an LLM with bounded retry for transient failures only.
+
+    Validates that the response is non-empty and safe to consume. Never retries
+    authentication, permission, or invalid-argument errors.
+    """
+    import time
+
+    from app.retry import RetryConfig, retry_call
+
+    retry_cfg = config if isinstance(config, RetryConfig) else RetryConfig.from_env()
+    sleeper = sleep_fn if sleep_fn is not None else time.sleep
+
+    response = retry_call(
+        lambda: llm.invoke(messages),
+        operation_name="llm_invoke",
+        config=retry_cfg,
+        idempotent=True,
+        sleep_fn=sleeper,
+    )
+    if response is None:
+        raise ValueError("LLM returned an empty (None) response.")
+    if isinstance(response, AIMessage):
+        return response
+    content = extract_text_content(response)
+    if not content:
+        raise ValueError(f"LLM returned unexpected or empty response type: {type(response).__name__}.")
+    return AIMessage(content=content)

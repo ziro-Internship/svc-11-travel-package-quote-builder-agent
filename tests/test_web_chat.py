@@ -1,4 +1,17 @@
-"""Regression tests for Day 12 web chat workflow fixes and response quality."""
+"""Regression tests for web chat workflow behavior and response quality.
+
+Covers:
+- Intent classification across customer message categories
+- Plain text extraction from structured provider content blocks
+- Greeting responses and incomplete trip clarification without fabricated details
+- Same-month date range parsing and multi-turn conversation workflows
+- Offline extraction of hotel star category and vehicle preferences
+- Preserving incomplete trip state across policy questions
+- Clean grounded RAG responses for cancellation and hotel policies
+- Blocking unauthorized approval attempts in chat
+- Safe HTTP 502 error handling on LLM provider failures
+- Clean responses for unrelated and quotation status queries
+"""
 from __future__ import annotations
 
 import json

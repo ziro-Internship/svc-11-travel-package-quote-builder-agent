@@ -283,7 +283,7 @@ def _is_question_like(text: str) -> bool:
 
 
 def classify_intent(text: str, existing_trip: dict[str, Any] | None = None) -> str:
-    """Classify the latest customer message into one of the 15 Day 12 canonical intents.
+    """Classify the latest customer message into one of the canonical intents.
 
     Uses conversation context (`existing_trip`) to disambiguate follow-ups without
     letting an incomplete quotation override the customer's latest intent.
@@ -392,7 +392,7 @@ def classify_user_intent(text: str, existing_trip: dict[str, Any] | None = None)
     Preserves legacy return values tested by existing suites:
     greeting, unauthorized_approval, status_query, revision_request,
     policy_query, mixed, follow_up, quotation, unrelated
-    And adds Day 12 specialized routing keys:
+    And adds specialized catalog and travel routing keys:
     hotel_search, hotel_rate_search, hotel_preference_update,
     transport_search, sightseeing_search, general_travel_question
     """
@@ -1636,7 +1636,7 @@ def _build_workflow_nodes(
             }
         )
 
-    # Day 12 A2. Catalog & rate query node (hotels, hotel rates, transport, sightseeing)
+    # A2. Catalog & rate query node (hotels, hotel rates, transport, sightseeing)
     def catalog_query_node(state: AgentState) -> dict[str, Any]:
         latest_text = _latest_human_text(state)
         intent = str(state.get("request_intent") or "").strip().lower()
@@ -1691,7 +1691,7 @@ def _build_workflow_nodes(
             }
         return sanitize_llm_state_update(update)
 
-    # Day 12 A3. Preference update node (updates hotel/transport preferences or traveller counts without losing state)
+    # A3. Preference update node (updates hotel/transport preferences or traveller counts without losing state)
     def preference_update_node(state: AgentState) -> dict[str, Any]:
         latest_text = _latest_human_text(state)
         intent = str(state.get("request_intent") or "").strip().lower()
@@ -1718,7 +1718,7 @@ def _build_workflow_nodes(
             }
         )
 
-    # Day 12 A4. Conversational response node (greeting, general travel, status, unauthorized, out of scope)
+    # A4. Conversational response node (greeting, general travel, status, unauthorized, out of scope)
     def conversational_response_node(state: AgentState) -> dict[str, Any]:
         latest_text = _latest_human_text(state)
         intent = str(state.get("request_intent") or "").strip().lower()

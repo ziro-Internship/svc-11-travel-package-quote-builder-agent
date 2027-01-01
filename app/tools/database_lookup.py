@@ -325,25 +325,28 @@ def load_dataset(dataset_name: str, data_dir: Path | str | None = None) -> list[
     spec = APPROVED_DATASETS[dataset_name.strip()]
     required = spec["required_columns"]
 
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        if not reader.fieldnames:
-            raise ValueError(f"Dataset '{dataset_name}' is empty or missing a header row.")
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            if not reader.fieldnames:
+                raise ValueError(f"Dataset '{dataset_name}' is empty or missing a header row.")
 
-        header_set = {col.strip() for col in reader.fieldnames if col is not None}
-        missing = [col for col in required if col not in header_set]
-        if missing:
-            raise ValueError(
-                f"Dataset '{dataset_name}' is missing required column(s): {', '.join(missing)}."
-            )
+            header_set = {col.strip() for col in reader.fieldnames if col is not None}
+            missing = [col for col in required if col not in header_set]
+            if missing:
+                raise ValueError(
+                    f"Dataset '{dataset_name}' is missing required column(s): {', '.join(missing)}."
+                )
 
-        rows: list[dict[str, str]] = []
-        for row in reader:
-            cleaned = {
-                (k.strip() if k is not None else ""): (v.strip() if v is not None else "")
-                for k, v in row.items()
-            }
-            rows.append(cleaned)
+            rows: list[dict[str, str]] = []
+            for row in reader:
+                cleaned = {
+                    (k.strip() if k is not None else ""): (v.strip() if v is not None else "")
+                    for k, v in row.items()
+                }
+                rows.append(cleaned)
+    except (csv.Error, UnicodeDecodeError, OSError) as exc:
+        raise ValueError(f"Malformed or unreadable dataset '{dataset_name}': {exc}") from exc
 
     return rows
 
@@ -414,17 +417,28 @@ def lookup_by_id(
     pk_col = APPROVED_DATASETS[dataset_name.strip()]["primary_key"]
     target_id = record_id.strip().lower()
 
-    for row in rows:
-        if row.get(pk_col, "").strip().lower() == target_id:
-            return {
-                "status": "ok",
-                "dataset": dataset_name.strip(),
-                "primary_key": pk_col,
-                "record_id": row[pk_col],
-                "record": sanitize_record(dataset_name, row),
-                "error": None,
-                "message": f"Record '{row[pk_col]}' found in '{dataset_name.strip()}'.",
-            }
+    matches = [row for row in rows if row.get(pk_col, "").strip().lower() == target_id]
+    if len(matches) > 1:
+        return {
+            "status": "error",
+            "dataset": dataset_name.strip(),
+            "primary_key": pk_col,
+            "record_id": record_id.strip(),
+            "record": None,
+            "error": f"Duplicate primary key '{record_id.strip()}' found in '{dataset_name.strip()}'.",
+            "message": f"Multiple records share {pk_col}='{record_id.strip()}' in '{dataset_name.strip()}'.",
+        }
+    if len(matches) == 1:
+        row = matches[0]
+        return {
+            "status": "ok",
+            "dataset": dataset_name.strip(),
+            "primary_key": pk_col,
+            "record_id": row[pk_col],
+            "record": sanitize_record(dataset_name, row),
+            "error": None,
+            "message": f"Record '{row[pk_col]}' found in '{dataset_name.strip()}'.",
+        }
 
     return {
         "status": "not_found",

@@ -1,4 +1,14 @@
-"""End-to-end integration tests for the Day 12 Web Chat Channel + Travel Agent."""
+"""End-to-end integration tests for the Day 13 web chat channel and travel quotation agent.
+
+Covers:
+- Multi-turn quotation workflow and conversation memory
+- Grounded RAG policy question answering
+- Blocking unapproved chat approval attempts and draft PDF downloads
+- Authorized staff approval enabling mock delivery, approved PDF download, and separate payment authorization
+- Rejection preventing delivery and customer PDF access
+- Quotation revisions invalidating prior approved versions
+- Path traversal rejection on quotation PDF endpoints
+"""
 from __future__ import annotations
 
 import os

@@ -52,7 +52,7 @@ class AgentState(TypedDict, total=False):
     raw_request: str
     recipient_id: str
     request_intent: str  # legacy routing intent string
-    classified_intent: str  # Day 12 canonical uppercase intent name
+    classified_intent: str  # Canonical uppercase intent name
 
     # --- RAG document retrieval (JSON-serializable, bounded per turn) ---
     retrieval_query: str | None

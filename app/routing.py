@@ -11,7 +11,7 @@ from app.state import AgentState
 
 
 def route_after_intent(state: AgentState) -> str:
-    """Route after classify_intent_node (Day 12 intent-first conditional routing)."""
+    """Route after classify_intent_node (intent-first conditional routing)."""
     intent = str(state.get("request_intent") or "quotation").strip().lower()
     if intent in {"policy_query", "mixed"}:
         return "retrieve_documents_node"

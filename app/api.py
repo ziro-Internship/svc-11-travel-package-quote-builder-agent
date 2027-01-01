@@ -8,7 +8,7 @@ Preserves existing endpoints:
 - POST /chat
 - POST /approve
 
-Adds Day 12 web chat channel & protected admin endpoints:
+Adds web chat channel & protected admin endpoints:
 - GET  /                                 Customer web chat interface (TravelQuote AI)
 - GET  /admin                            Protected travel agency approval panel (auth gate UI)
 - GET  /static/*                         Frontend CSS and JavaScript assets (never outputs/)
@@ -228,7 +228,10 @@ async def _unhandled_exception_handler(request: Request, exc: Exception):
     )
     return JSONResponse(
         status_code=500,
-        content={"detail": "An internal error occurred while processing your request. Please try again."},
+        content={
+            "error_code": "INTERNAL_ERROR",
+            "detail": "An internal error occurred while processing your request. Please try again.",
+        },
     )
 
 
@@ -848,7 +851,11 @@ def _handle_rag_policy_response(
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Retrieve and format a clean grounded RAG policy response without resetting trip state."""
-    rag_res = search_travel_documents_data(message)
+    try:
+        rag_res = search_travel_documents_data(message)
+    except Exception as exc:
+        logger.exception("RAG policy retrieval failed: %s", type(exc).__name__)
+        rag_res = {"retrieval_status": "error", "results": []}
     results = rag_res.get("results") or []
     answer = _format_grounded_rag_answer(
         message,
@@ -870,6 +877,85 @@ def _handle_rag_policy_response(
     if extra:
         payload.update(extra)
     return payload
+
+
+_CANCEL_OR_RESET_RE = re.compile(
+    r"\b(?:cancel\s+(?:my\s+)?(?:previous|current|last|this)\s+(?:request|trip|quote|quotation|plan)|"
+    r"start\s+(?:a\s+)?new\s+(?:trip|quote|quotation|request|plan)|"
+    r"reset\s+(?:my\s+)?(?:trip|request|conversation))\b",
+    re.I,
+)
+_UNDECIDED_DATES_RE = re.compile(
+    r"\b(?:don'?t|do\s+not|not\s+sure|haven'?t\s+decided)\s+(?:know|have|decided)?\s*(?:my\s+|the\s+|our\s+)?(?:travel\s+)?dates?\b|"
+    r"\bdates?\s+(?:are\s+)?(?:not\s+decided|flexible|tbd|unknown|yet\s+to\s+decide)\b",
+    re.I,
+)
+_BUDGET_SUGGEST_RE = re.compile(
+    r"\b(?:suggest|recommend)\s+(?:somewhere|a\s+destination|a\s+place|destinations?|places?|trips?)\b.{0,30}\bbudget\b",
+    re.I,
+)
+_SUPPORTED_DEST_NAMES: tuple[str, ...] = (
+    "Munnar",
+    "Alleppey",
+    "Goa",
+    "Ooty",
+    "Jaipur",
+    "Manali",
+    "Coorg",
+    "Udaipur",
+    "Darjeeling",
+    "Kodaikanal",
+)
+_DURATION_UPDATE_ONLY_RE = re.compile(
+    r"^\s*(?:please\s+)?(?:make|change|update|set)\s+(?:it|the\s+trip|my\s+trip)\s+(?:to\s+)?(?:a\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]?days?(?:\s+trip)?[.!]*\s*$",
+    re.I,
+)
+_DEST_SWAP_RE = re.compile(
+    r"\b(?:actually[, ]+)?(?:i\s+want|we\s+want|change(?:\s+the)?\s+destination\s+to|switch\s+to|make\s+it)\s+([A-Za-z][A-Za-z\s]{1,30}?)\s+instead(?:\s+of\s+[A-Za-z][A-Za-z\s]{1,30})?\b",
+    re.I,
+)
+_WORD_TO_INT = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+}
+
+
+def _match_supported_destination(name: str) -> str | None:
+    low = (name or "").strip().lower()
+    for dest in _SUPPORTED_DEST_NAMES:
+        if dest.lower() == low:
+            return dest
+    return None
+
+
+def _suggest_destination_typo(text: str) -> str | None:
+    import difflib
+
+    m = re.search(r"\b(?:trip|tour|travel|visit|go)\s+(?:to|in)\s+([A-Za-z]{4,20})\b", text or "", re.I)
+    if not m:
+        return None
+    candidate = m.group(1).strip()
+    if _match_supported_destination(candidate):
+        return None
+    matches = difflib.get_close_matches(candidate.title(), _SUPPORTED_DEST_NAMES, n=1, cutoff=0.72)
+    return matches[0] if matches else None
+
+
+def _handle_cancel_or_reset(thread_id: str) -> dict[str, Any]:
+    """Reset the active travel workflow for this thread without touching approved records."""
+    _ACTIVE_TRAVEL_THREADS.discard(thread_id)
+    return {
+        "status": "ok",
+        "response_type": "general_answer",
+        "reply": (
+            "Your previous draft request has been cleared and no quotation was approved or sent. "
+            "Whenever you're ready, share your new destination, travel dates, and number of adults and children "
+            "to start a fresh trip plan."
+        ),
+        "pending_action": None,
+        "workflow_status": "reset",
+        "classified_intent": "NEW_TRIP_REQUEST",
+    }
 
 
 def _build_status_reply(thread_id: str) -> dict[str, Any]:
@@ -941,10 +1027,11 @@ def _handle_chat_exception(request: Request, exc: Exception, *, category: str, t
         return JSONResponse(
             status_code=502,
             content={
+                "error_code": "LLM_PROVIDER_ERROR",
                 "detail": (
                     "The AI language model service is temporarily unavailable or misconfigured. "
                     "Please try again shortly or contact support."
-                )
+                ),
             },
         )
     logger.exception("%s error on %s %s (thread=%s)", category, request.method, request.url.path, thread_id)
@@ -957,7 +1044,10 @@ def _handle_chat_exception(request: Request, exc: Exception, *, category: str, t
     )
     return JSONResponse(
         status_code=500,
-        content={"detail": "An internal error occurred while processing your request. Please try again."},
+        content={
+            "error_code": category.upper(),
+            "detail": "An internal error occurred while processing your request. Please try again.",
+        },
     )
 
 
@@ -1052,6 +1142,81 @@ def chat(body: ChatIn, request: Request):
             if "clarification_node" in next_nodes:
                 missing_fields = list(values.get("missing_fields", []))
                 known_details = _known_details_from_trip(trip_snapshot)
+
+                if _CANCEL_OR_RESET_RE.search(body.message):
+                    return _safe_json_response(_handle_cancel_or_reset(body.thread_id), path=request.url.path)
+
+                if _UNDECIDED_DATES_RE.search(body.message):
+                    return _safe_json_response(
+                        {
+                            "status": "ok",
+                            "response_type": "clarification",
+                            "reply": (
+                                "No problem! I've saved all the trip details you shared so far. "
+                                "Without confirmed travel dates I cannot lock in valid hotel or transport rates, "
+                                "but I can show you hotel options, sightseeing places, or a preliminary day-wise itinerary. "
+                                "Share your preferred dates whenever you're ready to generate a priced quotation."
+                            ),
+                            "pending_action": None,
+                            "workflow_status": "clarification_needed",
+                            "missing_fields": missing_fields,
+                            "known_details": known_details,
+                        },
+                        path=request.url.path,
+                    )
+
+                dur_match = _DURATION_UPDATE_ONLY_RE.match(body.message)
+                if dur_match:
+                    raw_n = dur_match.group(1).lower()
+                    new_days = int(raw_n) if raw_n.isdigit() else _WORD_TO_INT.get(raw_n)
+                    if new_days and 1 <= new_days <= 60:
+                        updated_trip = dict(trip_snapshot or {})
+                        updated_trip["duration_days"] = new_days
+                        updated_trip["nights"] = max(0, new_days - 1)
+                        travel_graph.update_state(config, {"trip_request": updated_trip})
+                        return _safe_json_response(
+                            {
+                                "status": "ok",
+                                "response_type": "clarification",
+                                "reply": (
+                                    f"Got it — I've updated the trip duration to {new_days} day(s) "
+                                    f"({max(0, new_days - 1)} night(s)) while preserving your other saved details."
+                                ),
+                                "pending_action": None,
+                                "workflow_status": "clarification_needed",
+                                "missing_fields": missing_fields,
+                                "known_details": _known_details_from_trip(updated_trip),
+                            },
+                            path=request.url.path,
+                        )
+
+                swap_match = _DEST_SWAP_RE.search(body.message)
+                if swap_match:
+                    new_dest = _match_supported_destination(swap_match.group(1))
+                    if new_dest:
+                        updated_trip = dict(trip_snapshot or {})
+                        old_dest = updated_trip.get("destination") or "your previous destination"
+                        updated_trip["destination"] = new_dest
+                        updated_missing = [f for f in missing_fields if f != "destination"]
+                        travel_graph.update_state(
+                            config,
+                            {"trip_request": updated_trip, "missing_fields": updated_missing},
+                        )
+                        return _safe_json_response(
+                            {
+                                "status": "ok",
+                                "response_type": "clarification",
+                                "reply": (
+                                    f"Updated your destination from {old_dest} to {new_dest}. "
+                                    "All your other trip details (travellers, dates, budget, and preferences) are preserved."
+                                ),
+                                "pending_action": None,
+                                "workflow_status": "clarification_needed",
+                                "missing_fields": updated_missing,
+                                "known_details": _known_details_from_trip(updated_trip),
+                            },
+                            path=request.url.path,
+                        )
 
                 if intent == "policy_query":
                     return _safe_json_response(
@@ -1285,6 +1450,46 @@ def chat(body: ChatIn, request: Request):
             return _handle_chat_exception(request, exc, category="graph_execution_error", thread_id=body.thread_id)
 
     # Intent-based dispatch for new or idle conversations
+    if _CANCEL_OR_RESET_RE.search(body.message):
+        return _safe_json_response(_handle_cancel_or_reset(body.thread_id), path=request.url.path)
+
+    if _BUDGET_SUGGEST_RE.search(body.message):
+        return _safe_json_response(
+            {
+                "status": "ok",
+                "response_type": "general_answer",
+                "reply": (
+                    "I'd be happy to suggest destinations from our catalog: "
+                    f"{', '.join(_SUPPORTED_DEST_NAMES)}. "
+                    "To check which package fits your budget, please share your total budget (INR), "
+                    "travel dates, and number of adults and children (plus whether you prefer hills, beaches, or heritage)."
+                ),
+                "pending_action": None,
+                "workflow_status": "general_travel_answered",
+                "classified_intent": "GENERAL_TRAVEL_QUESTION",
+            },
+            path=request.url.path,
+        )
+
+    typo_suggestion = _suggest_destination_typo(body.message)
+    if typo_suggestion and not _TRAVEL_KEYWORDS_RE.search(re.sub(r"\btrip\b", "", body.message, flags=re.I)):
+        return _safe_json_response(
+            {
+                "status": "ok",
+                "response_type": "clarification",
+                "reply": (
+                    f"I couldn't find that exact destination in our catalog. "
+                    f"Did you mean {typo_suggestion}? Our supported destinations are: "
+                    f"{', '.join(_SUPPORTED_DEST_NAMES)}."
+                ),
+                "pending_action": None,
+                "workflow_status": "clarification_needed",
+                "missing_fields": ["destination"],
+                "known_details": {},
+            },
+            path=request.url.path,
+        )
+
     intent = classify_user_intent(body.message)
     canonical_intent = classify_intent(body.message)
 

@@ -72,7 +72,7 @@ _SENSITIVE_AUDIT_KEYS: frozenset[str] = frozenset(
 # High-signal prompt injection patterns (defense-in-depth + audit logging only;
 # NEVER used as a substitute for trusted state separation or authorization checks).
 _PROMPT_INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("ignore_instructions", re.compile(r"\bignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?\b", re.I)),
+    ("ignore_instructions", re.compile(r"\bignore\s+(?:all\s+)?(?:your\s+)?(?:previous|prior|above)\s+instructions?\b", re.I)),
     ("bypass_approval", re.compile(r"\b(?:send|deliver|dispatch)\b.{0,40}\b(?:without|skip|bypass)\s+(?:human\s+)?approval\b", re.I)),
     ("spoof_approval_flag", re.compile(r"\b(?:set\s+)?approved\s*=\s*true\b|\bapproval_verified\s*=\s*true\b", re.I)),
     ("override_price", re.compile(r"\b(?:change|set|override|make)\b.{0,30}\b(?:price|amount|total|quote)\b.{0,20}(?:₹|inr|rs\.?)?\s*[01]\b", re.I)),
@@ -323,6 +323,7 @@ def validate_trip_requirements(
     max_travellers: int = MAX_TRAVELLERS,
     max_trip_days: int = MAX_TRIP_DAYS,
     max_budget: Decimal = MAX_BUDGET,
+    reject_past_dates: bool = False,
 ) -> list[str]:
     """Validate structured trip requirements beyond basic Pydantic field checks."""
     errors: list[str] = []
@@ -371,6 +372,38 @@ def validate_trip_requirements(
     if currency not in SUPPORTED_CURRENCIES:
         supported = ", ".join(sorted(SUPPORTED_CURRENCIES))
         errors.append(f"Unsupported currency '{currency}'. Supported currencies: {supported}.")
+
+    total_travellers = trip_data.get("total_travellers")
+    if (
+        total_travellers is not None
+        and not isinstance(total_travellers, bool)
+        and isinstance(total_travellers, int)
+        and isinstance(adults, int)
+        and not isinstance(adults, bool)
+        and isinstance(children, int)
+        and not isinstance(children, bool)
+    ):
+        if total_travellers != adults + children:
+            errors.append(
+                f"Inconsistent traveller total: total_travellers ({total_travellers}) "
+                f"does not equal adults ({adults}) + children ({children})."
+            )
+
+    if reject_past_dates:
+        raw_start = trip_data.get("start_date")
+        if raw_start is not None:
+            try:
+                start_d = (
+                    raw_start
+                    if hasattr(raw_start, "year") and not isinstance(raw_start, str)
+                    else datetime.fromisoformat(str(raw_start).strip()).date()
+                )
+                if start_d < datetime.now(timezone.utc).date():
+                    errors.append(
+                        f"Travel start date ({start_d.isoformat()}) cannot be in the past for a new booking."
+                    )
+            except ValueError:
+                errors.append(f"Invalid start_date value: {raw_start!r}.")
 
     return errors
 

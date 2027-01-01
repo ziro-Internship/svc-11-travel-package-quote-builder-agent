@@ -86,6 +86,13 @@ class TravelDocumentRetriever:
         chunks = json.loads(chunks_path.read_text(encoding="utf-8"))
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
 
+        if not isinstance(chunks, list) or not isinstance(meta, dict):
+            raise ValueError("RAG vector index metadata is corrupted or invalid.")
+        if int(index.ntotal) != len(chunks):
+            raise ValueError(
+                f"RAG vector index is out of sync (vectors={index.ntotal}, chunks={len(chunks)})."
+            )
+
         self._index = index
         self._chunks = chunks
         self._meta = meta
