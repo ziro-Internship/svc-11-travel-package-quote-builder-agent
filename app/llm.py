@@ -235,7 +235,7 @@ def extract_traveller_details(text: str) -> dict[str, int | None]:
     # Unspecified adult/child composition: "5 members", "family of five", "increase traveller count to six"
     total_patterns = (
         rf"\b(?:family|group|party|team)\s+of\s+({_NUM_TOKEN})\b",
-        rf"\b(?:increase|change|update|make|set)\b.{{0,25}}\b(?:to|it)\s+({_NUM_TOKEN})\b(?:\s+(?:members?|people|persons?|guests?|travellers?|travelers?|pax))?",
+        rf"\b(?:increase|change|update|make|set)\b.{{0,25}}\b(?:to|it)\s+({_NUM_TOKEN})(?!\s*[- ]?\s*(?:star|days?|nights?|inr|rs|km|hrs?|hours?)\b)\b(?:\s+(?:members?|people|persons?|guests?|travellers?|travelers?|pax))?",
         rf"\b({_NUM_TOKEN})\s+(?:members?|people|persons?|guests?|travellers?|travelers?|pax)\b",
     )
     for pat in total_patterns:

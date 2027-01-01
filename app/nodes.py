@@ -193,7 +193,7 @@ _SIGHTSEEING_TERM_RE = re.compile(
 )
 _ITINERARY_REQUEST_RE = re.compile(
     r"\b(?:day[- ]?wise\s+(?:plan|itinerary|schedule)|show\s+(?:me\s+)?(?:the\s+)?itinerary|"
-    r"(?:share|give|send|get|view)\s+(?:me\s+)?(?:a\s+|the\s+)?(?:day[- ]?wise\s+)?itinerary|"
+    r"(?:share|give|send|get|view|generate|create|build|make)\s+(?:me\s+)?(?:a\s+|my\s+|the\s+)?(?:day[- ]?wise\s+)?itinerary|"
     r"itinerary\s+(?:for|plan)|sample\s+itinerary)\b",
     re.I,
 )

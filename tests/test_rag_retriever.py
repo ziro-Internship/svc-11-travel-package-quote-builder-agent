@@ -102,3 +102,21 @@ def test_search_travel_documents_tool_is_registered_and_read_only():
     assert "source_filenames" in parsed
     # Ensure no absolute Windows/POSIX paths leak
     assert "Users" not in raw
+
+
+def test_auto_ingest_builds_missing_index_for_fresh_clone(tmp_path: Path):
+    fresh_dir = tmp_path / "fresh_rag_index"
+    assert not fresh_dir.exists()
+
+    res = retrieve_travel_documents(
+        "What is the cancellation policy?",
+        top_k=2,
+        vector_store_dir=fresh_dir,
+        embedding_provider=DeterministicHashEmbeddings(),
+        auto_ingest=True,
+    )
+    assert res["retrieval_status"] == "ok"
+    assert (fresh_dir / "index.faiss").is_file()
+    assert (fresh_dir / "chunks.json").is_file()
+    assert (fresh_dir / "metadata.json").is_file()
+    assert "cancellation_refund_policy.md" in res["source_filenames"]

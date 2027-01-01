@@ -12,6 +12,7 @@ Security & reliability:
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -19,10 +20,15 @@ import faiss
 import numpy as np
 
 from app.rag.embeddings import EmbeddingProvider, get_embedding_provider
-from app.rag.ingest import DEFAULT_VECTOR_STORE_DIR
+from app.rag.ingest import (
+    DEFAULT_KNOWLEDGE_BASE_DIR,
+    DEFAULT_VECTOR_STORE_DIR,
+    ingest_documents,
+)
 
 DEFAULT_TOP_K = 3
 DEFAULT_MIN_SCORE = 0.08
+_AUTO_INGEST_LOCK = threading.Lock()
 
 
 class TravelDocumentRetriever:
@@ -35,11 +41,13 @@ class TravelDocumentRetriever:
         embedding_provider: EmbeddingProvider | None = None,
         top_k: int = DEFAULT_TOP_K,
         min_score: float = DEFAULT_MIN_SCORE,
+        auto_ingest: bool = False,
     ) -> None:
         self.vector_store_dir = Path(vector_store_dir)
         self._embedding_provider = embedding_provider
         self.top_k = max(1, int(top_k))
         self.min_score = float(min_score)
+        self.auto_ingest = bool(auto_ingest)
         self._index: Any | None = None
         self._chunks: list[dict[str, Any]] | None = None
         self._meta: dict[str, Any] | None = None
@@ -58,7 +66,20 @@ class TravelDocumentRetriever:
         meta_path = self.vector_store_dir / "metadata.json"
 
         if not (index_path.is_file() and chunks_path.is_file() and meta_path.is_file()):
-            raise FileNotFoundError("RAG vector index is missing or incomplete. Run document ingestion first.")
+            if self.auto_ingest and DEFAULT_KNOWLEDGE_BASE_DIR.is_dir():
+                with _AUTO_INGEST_LOCK:
+                    if not (index_path.is_file() and chunks_path.is_file() and meta_path.is_file()):
+                        report = ingest_documents(
+                            knowledge_base_dir=DEFAULT_KNOWLEDGE_BASE_DIR,
+                            vector_store_dir=self.vector_store_dir,
+                            embedding_provider=self._get_provider(),
+                        )
+                        if report.get("status") != "ok":
+                            raise FileNotFoundError(
+                                "RAG vector index could not be built from knowledge_base."
+                            )
+            else:
+                raise FileNotFoundError("RAG vector index is missing or incomplete. Run document ingestion first.")
 
         # Inner product index loaded safely from raw numeric vectors (no pickle).
         index = faiss.read_index(str(index_path))
@@ -244,6 +265,7 @@ def retrieve_travel_documents(
     min_score: float = DEFAULT_MIN_SCORE,
     vector_store_dir: Path | str = DEFAULT_VECTOR_STORE_DIR,
     embedding_provider: EmbeddingProvider | None = None,
+    auto_ingest: bool = False,
 ) -> dict[str, Any]:
     """Convenience helper to run a single document retrieval query."""
     retriever = TravelDocumentRetriever(
@@ -251,6 +273,7 @@ def retrieve_travel_documents(
         embedding_provider=embedding_provider,
         top_k=top_k,
         min_score=min_score,
+        auto_ingest=auto_ingest,
     )
     return retriever.retrieve(query, top_k=top_k, min_score=min_score)
 

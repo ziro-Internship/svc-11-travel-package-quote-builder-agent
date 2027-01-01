@@ -40,14 +40,27 @@ def search_travel_documents_data(
     vector_store_dir: Path | str = DEFAULT_VECTOR_STORE_DIR,
     embedding_provider: EmbeddingProvider | None = None,
     min_score: float = DEFAULT_MIN_SCORE,
+    auto_ingest: bool | None = None,
 ) -> dict[str, Any]:
-    """Programmatic read-only retrieval helper used by tools and LangGraph nodes."""
+    """Programmatic read-only retrieval helper used by tools and LangGraph nodes.
+
+    When using the default ``outputs/rag_index`` directory (which is gitignored on
+    fresh clones), automatically builds the FAISS index from ``knowledge_base/``
+    if it does not exist yet. Callers passing custom directories get ``index_missing``
+    unless ``auto_ingest=True`` is explicitly provided.
+    """
+    should_auto_ingest = (
+        auto_ingest
+        if auto_ingest is not None
+        else Path(vector_store_dir).resolve() == Path(DEFAULT_VECTOR_STORE_DIR).resolve()
+    )
     return retrieve_travel_documents(
         query=query,
         top_k=top_k,
         min_score=min_score,
         vector_store_dir=vector_store_dir,
         embedding_provider=embedding_provider,
+        auto_ingest=should_auto_ingest,
     )
 
 

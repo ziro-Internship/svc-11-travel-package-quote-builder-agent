@@ -856,6 +856,8 @@ def _handle_rag_policy_response(
         results,
     )
     payload: dict[str, Any] = {
+        "status": "ok",
+        "response_type": "policy_answer",
         "reply": answer,
         "pending_action": None,
         "workflow_status": workflow_status,
