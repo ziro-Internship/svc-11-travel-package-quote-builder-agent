@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TravelQuote AI — Intelligent Travel Package Assistant</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>TravelQuote AI</h1>
+          <p>Intelligent Travel Package Assistant</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span class="status-pill" id="connectionStatus" aria-live="polite">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">Checking server…</span>
+        </span>
+        <button type="button" class="btn btn-light" id="newChatBtn">New Conversation</button>
+        <a href="/admin" class="btn btn-outline-light">Staff Admin</a>
+      </div>
+    </header>
+
+    <main class="chat-main">
+      <div class="session-bar">
+        <span>Conversation ID: <code id="sessionIdDisplay">Initializing…</code></span>
+        <span class="demo-notice">Demo mode: Synthetic travel rates &amp; policies. Quotes require staff approval before delivery.</span>
+      </div>
+
+      <div class="error-banner" id="errorBanner" role="alert" hidden>
+        <span id="errorText"></span>
+        <button type="button" class="error-dismiss" id="errorDismiss" aria-label="Dismiss error">&times;</button>
+      </div>
+
+      <section class="chat-messages" id="chatMessages" aria-label="Conversation history" aria-live="polite"></section>
+
+      <div class="suggestions" id="suggestions" aria-label="Suggested customer questions">
+        <button type="button" class="suggestion-chip" data-prompt="Plan a 5-day Munnar trip for four adults.">
+          Plan a 5-day Munnar trip
+        </button>
+        <button type="button" class="suggestion-chip" data-prompt="What is the cancellation policy?">
+          Cancellation policy
+        </button>
+        <button type="button" class="suggestion-chip" data-prompt="What are the hotel check-in requirements?">
+          Hotel check-in requirements
+        </button>
+        <button type="button" class="suggestion-chip" data-prompt="What is included in my travel package?">
+          Package inclusions
+        </button>
+        <button type="button" class="suggestion-chip" data-prompt="What are the transportation guidelines?">
+          Transportation guidelines
+        </button>
+      </div>
+
+      <form class="composer" id="chatForm" novalidate>
+        <label for="messageInput" class="sr-only">Enter your travel request or policy question</label>
+        <textarea
+          id="messageInput"
+          name="message"
+          rows="2"
+          maxlength="4000"
+          placeholder="Ask for a travel package quote (e.g., Plan a 5-day Munnar trip for 4 adults) or a policy question…"
+          required
+        ></textarea>
+        <button type="submit" class="btn btn-primary" id="sendBtn">Send</button>
+      </form>
+      <div class="composer-hint">
+        <span>Press Enter to send, Shift+Enter for a new line.</span>
+        <span id="charCount">0 / 4000</span>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/chat.js" defer></script>
+</body>
+</html>

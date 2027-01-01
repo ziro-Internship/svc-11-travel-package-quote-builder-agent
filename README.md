@@ -663,3 +663,107 @@ Built as part of the **Ziro.digital 20-Day Agent Internship**.
 Learning and applying Agentic AI concepts with support from **Ziro.digital** and **SocialPrachar**.
 
 #BuildInPublic #AgenticAI #LangGraph #ZiroAgentInternship #TravelTech
+
+
+---
+
+## Day 12: Web Chat Channel (TravelQuote AI)
+
+TravelQuote AI provides a browser-based customer web chat interface and a protected travel agency staff approval panel served directly from FastAPI (`app/api.py`) using plain HTML, CSS, and JavaScript (no Node.js or frontend build step required).
+
+### Start the Server (Recommended: Port 8002)
+
+Configure `ADMIN_API_TOKEN` in your local `.env` (or environment) to enable protected staff approvals, then use the reliable PowerShell startup script:
+
+```powershell
+$env:ADMIN_API_TOKEN = "your-local-admin-token"
+.\scripts\start_web.ps1
+```
+
+Or run Uvicorn directly with the virtual environment Python:
+
+```powershell
+.venv\Scripts\python.exe -m uvicorn app.api:app --host 127.0.0.1 --port 8002 --log-level debug
+```
+
+To use a different port (without terminating unrelated processes):
+
+```powershell
+.\scripts\start_web.ps1 -Port 8003
+```
+
+> If `ADMIN_API_TOKEN` is not configured, admin endpoints fail closed with HTTP `503`.
+
+### Health Verification
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8002/health
+```
+
+Expected response: `{"ok": true}` (JSON) / `ok : True`.
+
+### URLs
+
+| URL | Description |
+|---|---|
+| `http://127.0.0.1:8002/` | Customer web chat interface (`TravelQuote AI`) |
+| `http://127.0.0.1:8002/admin` | Protected staff approval panel |
+| `http://127.0.0.1:8002/health` | Health check (`{"ok": true}`) |
+| `http://127.0.0.1:8002/docs` | Interactive OpenAPI documentation |
+
+### Supported Customer Interactions
+
+- **Greetings:** `Hi`, `Hello`, `Good morning`
+- **Trip planning & follow-ups:** `Plan a 5-day Munnar trip for four adults.`, `Give me a travel plan for five members.`
+- **Traveller count updates:** `Make it five members.`, `All five are adults.`, `4 adults and 1 child`
+- **Hotel catalog & rates:** `Show me hotels in Munnar.`, `What are the three-star hotel prices in Munnar?`
+- **Preferences:** `I prefer a three-star hotel and private AC SUV.`
+- **Transportation & sightseeing:** `What transport options are available in Munnar?`, `What places can we visit in Munnar?`
+- **Day-wise itinerary:** `Show me the day-wise itinerary.` (renders readable day cards with nested activities)
+- **RAG policy Q&A:** `What is the cancellation policy?`, `What are the hotel check-in requirements?`
+- **Quotation generation & approval:** Generates deterministic INR quotes, creates draft PDFs, and requires staff approval at `/admin` before delivery.
+
+### Troubleshooting
+
+- **Port already in use:** `scripts\start_web.ps1` detects occupied ports and prints the owning PID(s) without killing unrelated processes. Run `.\scripts\start_web.ps1 -Port 8003` to use another free port.
+- **LLM provider unavailable / offline testing:** Set `LLM_MODEL=` (empty) in your environment to use the deterministic `OfflineLLM` fallback without external API calls.
+- **Admin approval returns HTTP 503:** Set `ADMIN_API_TOKEN` in `.env` or your shell before starting Uvicorn.
+- **Check dependencies:** Run `.venv\Scripts\python.exe -m pip check`.
+
+### Key Endpoints
+
+- `GET /` — Serves `app/static/index.html`
+- `GET /admin` — Serves `app/static/admin.html` (auth gate shell; no secrets embedded)
+- `GET /static/*` — Serves CSS/JS frontend assets (`outputs/` is **not** publicly mounted)
+- `POST /api/sessions` — Creates an isolated customer conversation session (`HttpOnly` cookie + CSRF token)
+- `GET /api/sessions/{thread_id}` — Reads session status (requires session ownership or admin auth)
+- `POST /chat` — Sends customer messages to the existing LangGraph travel agent & RAG policy Q&A
+- `POST /approve` — Travel quotation approval endpoint (`approve`, `revise`, `reject`); requires admin auth for travel quotations
+- `POST /api/admin/login` / `POST /api/admin/logout` — Staff authentication using `ADMIN_API_TOKEN`
+- `GET /api/admin/quotations` — Staff review queue (admin auth required)
+- `GET /api/admin/quotations/{quote_id}/pdf` — Staff draft/approved PDF review (admin auth required)
+- `GET /api/quotes/{quote_id}/pdf` — Customer PDF download (session owner + approved version only; path-traversal protected)
+- `POST /api/admin/payments/authorize` — Separate sandbox payment authorization (admin auth required)
+
+### Example Customer Conversation
+
+1. `Plan a 5-day Munnar trip for four adults.` → Agent asks for missing travel dates.
+2. `My budget is INR 60000.` → Agent preserves destination, traveller count, and budget.
+3. `What is the cancellation policy?` → Agent answers using synthetic policy documents with source citations without losing clarification state.
+4. `From 2027-01-10 to 2027-01-14, 3-star hotel and AC SUV.` → Agent runs deterministic pricing, generates a draft PDF, and pauses for staff approval.
+5. Agency staff signs in at `/admin` and clicks **Approve & Send**, **Request Revision**, or **Reject**.
+
+### Testing & Demo
+
+```bash
+python -m pip check
+python -m pytest -q tests/test_api.py tests/test_web_channel.py tests/test_channel_integration.py
+python scripts/demo_channel.py
+```
+
+### Current Limitations
+
+- `MemorySaver`, session ownership records, admin sessions, and quotation index are process-local in-memory stores for local demonstration and do not persist across server restarts.
+- External WhatsApp delivery and payment requests remain strictly mocked/sandboxed.
+- Browser `sessionStorage` stores only the opaque `thread_id` for tab reload convenience; no API keys, admin tokens, or personal data are stored in `localStorage`.
+- Production deployments must use persistent storage, HTTPS/TLS (`Secure` cookies), and SSO/JWT/RBAC authentication.

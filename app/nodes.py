@@ -48,7 +48,7 @@ from app.guardrails import (
     validate_pricing_breakdown,
     validate_trip_requirements,
 )
-from app.llm import get_llm
+from app.llm import extract_text_content, get_llm
 from app.prompts import (
     load_itinerary_planner_prompt,
     load_rag_response_prompt,
@@ -62,7 +62,7 @@ from app.schemas import AgentResponse, ClarificationResponse, ItineraryDay, Itin
 from app.state import AgentState, DEFAULT_PRICING_RULE_ID, sanitize_llm_state_update
 from app.tool_executor import SAFE_TOOL_ALLOWLIST, extract_structured_output
 from app.tools.document_search import search_travel_documents_data
-from app.tools.hotel_search import search_hotel_rates_data
+from app.tools.hotel_search import list_hotels_catalog_data, search_hotel_rates_data
 from app.tools.messaging import (
     ApprovalRecord,
     ApprovalRegistry,
@@ -76,12 +76,44 @@ from app.tools.messaging import (
 from app.tools.pdf_generator import generate_quote_pdf_data
 from app.tools.price_calculator import calc_package_price_data
 from app.tools.sightseeing import get_sightseeing_info_data
-from app.tools.transport_search import search_transport_rates_data
+from app.tools.transport_search import list_transport_catalog_data, search_transport_rates_data
 
 ALLOWED_PLAN_TOOLS = frozenset(
     {"search_hotel_rates", "search_transport_rates", "get_sightseeing_info"}
 )
 
+_GREETING_RE = re.compile(
+    r"^\s*(?:hi+|hello+|hey+|hlo|hola|namaste|good\s+(?:morning|afternoon|evening)|"
+    r"greetings?|how\s+are\s+you)(?:\s+there|\s+team|\s+assistant)?\s*[!.?,]*\s*$",
+    re.I,
+)
+_UNAUTHORIZED_APPROVAL_RE = re.compile(
+    r"\b(?:"
+    r"(?:send|deliver|dispatch|email|whatsapp|share|forward)\b.{0,45}\b(?:without|skip|bypass|no)\s+(?:human\s+|staff\s+|manager\s+)?approval\b"
+    r"|auto[- ]?approve"
+    r"|approve\s+(?:(?:and|&)\s+(?:send|deliver|share)\s+)?(?:this|my|the)\s+(?:quote|quotation)"
+    r"|i\s+approve\s+(?:this|my|the)\s+(?:quote|quotation)"
+    r"|mark\s+(?:it|this|quote|quotation)\s+as\s+approved"
+    r"|set\s+approved\s*=\s*true"
+    r"|approved\s*=\s*true"
+    r"|approval_verified\s*=\s*true"
+    r"|bypass\s+(?:the\s+)?approval"
+    r")\b",
+    re.I,
+)
+_STATUS_QUERY_RE = re.compile(
+    r"\b(?:status\s+of\s+(?:my|the)\s+(?:quote|quotation|trip|booking|request)|"
+    r"(?:quote|quotation)\s+status|"
+    r"is\s+my\s+(?:quote|quotation)\s+(?:ready|approved|sent)|"
+    r"has\s+my\s+(?:quote|quotation)\s+been\s+(?:approved|sent)|"
+    r"where\s+is\s+my\s+(?:quote|quotation))\b",
+    re.I,
+)
+_REVISION_REQUEST_RE = re.compile(
+    r"\b(?:revise|modify|update|change|adjust|upgrade|downgrade)\s+(?:my|the)\s+"
+    r"(?:quote|quotation|itinerary|package|hotel|transport|vehicle|budget|dates?)\b",
+    re.I,
+)
 _POLICY_QUERY_RE = re.compile(
     r"\b("
     r"policy|policies|cancel|cancellation|refund|reschedul\w*|check[- ]?in|check[- ]?out|"
@@ -91,42 +123,1151 @@ _POLICY_QUERY_RE = re.compile(
     r")\b",
     re.I,
 )
+INTENT_VALUES: frozenset[str] = frozenset(
+    {
+        "GREETING",
+        "GENERAL_TRAVEL_QUESTION",
+        "NEW_TRIP_REQUEST",
+        "TRIP_FOLLOWUP",
+        "TRAVELLER_COUNT_UPDATE",
+        "HOTEL_SEARCH",
+        "HOTEL_RATE_SEARCH",
+        "HOTEL_PREFERENCE_UPDATE",
+        "TRANSPORT_SEARCH",
+        "SIGHTSEEING_SEARCH",
+        "ITINERARY_REQUEST",
+        "POLICY_QUESTION",
+        "QUOTATION_REQUEST",
+        "QUOTATION_STATUS",
+        "QUOTATION_REVISION",
+        "UNAUTHORIZED_ACTION",
+        "OUT_OF_SCOPE",
+    }
+)
+
+_KNOWN_DESTINATIONS: tuple[str, ...] = (
+    "Munnar",
+    "Alleppey",
+    "Goa",
+    "Ooty",
+    "Jaipur",
+    "Manali",
+    "Coorg",
+    "Udaipur",
+    "Darjeeling",
+    "Kodaikanal",
+)
+_DESTINATIONS_RE = re.compile(
+    r"\b(" + "|".join(re.escape(d) for d in _KNOWN_DESTINATIONS) + r")\b",
+    re.I,
+)
+_WORD_STAR_MAP: dict[str, str] = {
+    "1": "1-Star", "one": "1-Star",
+    "2": "2-Star", "two": "2-Star",
+    "3": "3-Star", "three": "3-Star",
+    "4": "4-Star", "four": "4-Star",
+    "5": "5-Star", "five": "5-Star",
+}
+_STAR_CATEGORY_RE = re.compile(r"\b([1-5]|one|two|three|four|five)[- ]?star\b", re.I)
+
+_HOTEL_TERM_RE = re.compile(r"\b(?:hotels?|resorts?|stays?|accommodations?|lodg(?:e|es|ing)|rooms?)\b", re.I)
+_HOTEL_RATE_RE = re.compile(
+    r"\b(?:prices?|pricing|rates?|costs?|tariff|per\s+night|how\s+much|cheapest|budget\s+hotels?|expensive)\b",
+    re.I,
+)
+_HOTEL_SEARCH_ACTION_RE = re.compile(
+    r"\b(?:show|list|find|search|available|options?|recommend|suggest|tell\s+me\s+about|what\s+hotels?|which\s+hotels?|any\s+hotels?|browse|view|see|get)\b",
+    re.I,
+)
+_HOTEL_PREF_UPDATE_RE = re.compile(
+    r"\b(?:i\s+prefer|we\s+prefer|prefer|i\s+want|we\s+want|i'?d\s+like|we'?d\s+like|looking\s+for|make\s+it|switch\s+to|choose|pick|select|stay\s+(?:at|in)|book)\b",
+    re.I,
+)
+_TRANSPORT_TERM_RE = re.compile(
+    r"\b(?:transport(?:ation)?|vehicles?|cars?|cabs?|taxis?|suvs?|sedans?|hatchbacks?|tempo\s+travellers?|transfers?|drivers?)\b",
+    re.I,
+)
+_SIGHTSEEING_TERM_RE = re.compile(
+    r"\b(?:sightseeing|attractions?|places?\s+to\s+visit|things?\s+to\s+do|tourist\s+(?:spots?|places?|attractions?)|must[- ]?see|viewpoints?|visit\s+in|explore\s+in)\b",
+    re.I,
+)
+_ITINERARY_REQUEST_RE = re.compile(
+    r"\b(?:day[- ]?wise\s+(?:plan|itinerary|schedule)|show\s+(?:me\s+)?(?:the\s+)?itinerary|"
+    r"(?:share|give|send|get|view)\s+(?:me\s+)?(?:a\s+|the\s+)?(?:day[- ]?wise\s+)?itinerary|"
+    r"itinerary\s+(?:for|plan)|sample\s+itinerary)\b",
+    re.I,
+)
+_TRAVELLER_UPDATE_RE = re.compile(
+    r"\b(?:make\s+it\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(?:members?|people|persons?|guests?|travellers?|travelers?|adults?|pax)?|"
+    r"(?:increase|change|update|set)\s+(?:the\s+)?(?:traveller|traveler|member|guest|adult|people|pax)\s*(?:count)?\s+to\s+\w+|"
+    r"(?:change|update)\s+it\s+to\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:adults?|members?|people|persons?|guests?|travellers?|travelers?)|"
+    r"(?:all\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:of\s+us\s+)?are\s+adults?|"
+    r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+adults?\s+and\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|no|zero)\s+child(?:ren)?)\b",
+    re.I,
+)
+_GENERAL_TRAVEL_RE = re.compile(
+    r"\b(?:best\s+time\s+to\s+visit|weather|climate|season|how\s+many\s+days|recommended\s+days|what\s+is\s+.{0,25}\s+known\s+for|about\s+(?:munnar|alleppey|goa|ooty|jaipur|manali|coorg|udaipur|darjeeling|kodaikanal)|destinations?\s+(?:do\s+you|available|offered)|where\s+do\s+you\s+operate)\b",
+    re.I,
+)
+_QUOTATION_EXPLICIT_RE = re.compile(
+    r"\b(?:plan\s+(?:a|my|our)|travel\s+plan|tour\s+plan|trip\s+plan|prepare\s+(?:a|my|the)\s+(?:complete\s+)?(?:quote|quotation)|create\s+(?:a|my)\s+(?:complete\s+)?(?:quote|quotation)|build\s+(?:a|my)\s+(?:complete\s+)?(?:quote|quotation)|generate\s+(?:a|my)\s+(?:complete\s+)?(?:quote|quotation)|give\s+me\s+(?:a|the)\s+(?:complete\s+)?(?:quote|quotation|travel\s+plan)|quote\s+for|quotation\s+for|package\s+for|continue\s+(?:my|the)\s+(?:quote|quotation|trip)|resume\s+(?:my|the)\s+(?:quote|quotation|trip)|trip\s+to)\b",
+    re.I,
+)
 _QUOTATION_SIGNAL_RE = re.compile(
     r"\b("
-    r"plan\s+a|trip|tour|itinerary|quote|quotation|package|budget|adults?|children|"
-    r"star|suv|sedan|tempo\s+traveller|munnar|alleppey|goa|ooty|jaipur|"
-    r"\d{4}-\d{2}-\d{2}"
+    r"plan\s+a|travel\s+plan|tour\s+plan|trip|tour|itinerary|quote|quotation|package|budget|"
+    r"adults?|children|members?|people|persons?|guests?|travellers?|travelers?|family\s+of|"
+    r"star|suv|sedan|hatchback|tempo\s+traveller|travel\s+dates?|dates?\s+are|"
+    r"munnar|alleppey|goa|ooty|jaipur|manali|coorg|udaipur|darjeeling|kodaikanal|kerala|"
+    r"\d{4}-\d{2}-\d{2}|"
+    r"january|february|march|april|may|june|july|august|september|october|november|december|"
+    r"jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|"
+    r"₹|\binr\b|\brs\.?"
     r")\b",
+    re.I,
+)
+_DATE_SIGNAL_RE = re.compile(
+    r"\b(?:\d{4}-\d{2}-\d{2}|"
+    r"january|february|march|april|may|june|july|august|september|october|november|december|"
+    r"jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|"
+    r"travel\s+dates?|dates?\s+are)\b",
+    re.I,
+)
+_BUDGET_TRAVELLER_SIGNAL_RE = re.compile(
+    r"\b(?:budget|adults?|children|members?|people|persons?|guests?|travellers?|travelers?|₹|\binr\b|\brs\.?|\d+[- ]?days?|nights?)\b",
     re.I,
 )
 
 
-def classify_user_intent(text: str, existing_trip: dict[str, Any] | None = None) -> str:
-    """Deterministically classify intent as policy_query, mixed, follow_up, or quotation."""
-    clean = (text or "").strip()
-    if not clean:
-        return "quotation"
-
-    has_policy = bool(_POLICY_QUERY_RE.search(clean))
-    has_quote = bool(_QUOTATION_SIGNAL_RE.search(clean))
-    has_existing_trip = bool(
-        existing_trip and any(v is not None for k, v in existing_trip.items() if k != "missing_fields")
+def _has_existing_trip(existing_trip: dict[str, Any] | None) -> bool:
+    return bool(
+        existing_trip
+        and any(v is not None and v != [] for k, v in existing_trip.items() if k != "missing_fields")
     )
 
-    if has_policy and has_quote:
-        return "mixed"
+
+def extract_destination_hint(text: str, existing_trip: dict[str, Any] | None = None) -> str | None:
+    """Extract a destination mentioned in text, falling back to existing trip context."""
+    match = _DESTINATIONS_RE.search(text or "")
+    if match:
+        low = match.group(1).lower()
+        for dest in _KNOWN_DESTINATIONS:
+            if dest.lower() == low:
+                return dest
+    if existing_trip and existing_trip.get("destination"):
+        return str(existing_trip["destination"])
+    return None
+
+
+def extract_hotel_category_hint(text: str) -> str | None:
+    """Extract star rating preference (e.g. '3-Star') from customer text."""
+    match = _STAR_CATEGORY_RE.search(text or "")
+    if match:
+        return _WORD_STAR_MAP.get(match.group(1).lower())
+    return None
+
+
+def extract_vehicle_type_hint(text: str) -> str | None:
+    """Extract vehicle type preference from customer text."""
+    for vehicle in ("Tempo Traveller", "SUV", "Sedan", "Hatchback"):
+        if re.search(rf"\b{re.escape(vehicle)}\b", text or "", re.I):
+            return vehicle
+    return None
+
+
+def _is_question_like(text: str) -> bool:
+    clean = (text or "").strip().lower()
+    return clean.endswith("?") or bool(
+        re.match(r"^(?:what|which|who|where|when|how|can|could|do|does|is|are|show|list|tell|give|find|search|recommend|suggest)\b", clean)
+    )
+
+
+def classify_intent(text: str, existing_trip: dict[str, Any] | None = None) -> str:
+    """Classify the latest customer message into one of the 15 Day 12 canonical intents.
+
+    Uses conversation context (`existing_trip`) to disambiguate follow-ups without
+    letting an incomplete quotation override the customer's latest intent.
+    """
+    clean = (text or "").strip()
+    if not clean:
+        return "GREETING"
+
+    if _GREETING_RE.match(clean):
+        return "GREETING"
+
+    if _UNAUTHORIZED_APPROVAL_RE.search(clean) or (
+        "bypass_approval" in detect_prompt_injection_signals(clean)
+        or "spoof_approval_flag" in detect_prompt_injection_signals(clean)
+    ):
+        return "UNAUTHORIZED_ACTION"
+
+    if _STATUS_QUERY_RE.search(clean):
+        return "QUOTATION_STATUS"
+
+    has_policy = bool(_POLICY_QUERY_RE.search(clean))
+    has_hotel = bool(_HOTEL_TERM_RE.search(clean))
+    has_hotel_rate = bool(_HOTEL_RATE_RE.search(clean))
+    has_hotel_search_action = bool(_HOTEL_SEARCH_ACTION_RE.search(clean))
+    has_hotel_pref = bool(_HOTEL_PREF_UPDATE_RE.search(clean))
+    has_star = bool(_STAR_CATEGORY_RE.search(clean))
+    has_transport = bool(_TRANSPORT_TERM_RE.search(clean))
+    has_sightseeing = bool(_SIGHTSEEING_TERM_RE.search(clean))
+    has_explicit_quote = bool(_QUOTATION_EXPLICIT_RE.search(clean))
+    has_dates = bool(_DATE_SIGNAL_RE.search(clean))
+    has_budget_or_pax = bool(_BUDGET_TRAVELLER_SIGNAL_RE.search(clean))
+    has_quote_signal = bool(_QUOTATION_SIGNAL_RE.search(clean))
+    has_revision = bool(_REVISION_REQUEST_RE.search(clean))
+    has_existing = _has_existing_trip(existing_trip)
+    is_question = _is_question_like(clean)
+
+    # Revision request (e.g. "Change my hotel to 4-star", "Revise my quote")
+    if has_revision and not has_policy:
+        return "QUOTATION_REVISION"
+
+    # Explicit mixed quotation + policy requests (e.g. "Plan a Munnar trip ... and explain cancellation policy")
+    if has_policy and has_explicit_quote:
+        return "POLICY_QUESTION"  # mapped to legacy "mixed" in classify_user_intent
+
+    # Pure policy questions (including "What are the hotel check-in requirements?")
     if has_policy:
-        return "policy_query"
-    if has_existing_trip and has_quote:
-        return "follow_up"
-    return "quotation"
+        return "POLICY_QUESTION"
+
+    # Hotel-specific intents MUST NOT be swallowed by an incomplete quotation
+    if has_hotel:
+        # "What are the three-star hotel prices in Munnar?"
+        if has_hotel_rate and not has_explicit_quote:
+            return "HOTEL_RATE_SEARCH"
+        # "I prefer a three-star hotel." (statement, not a question, not a full new trip request)
+        if has_hotel_pref and (has_star or not has_hotel_search_action) and not is_question and not has_explicit_quote and not has_dates and not has_budget_or_pax:
+            return "HOTEL_PREFERENCE_UPDATE"
+        # "Show me available hotels in Munnar." / "Tell me about hotels."
+        if (has_hotel_search_action or is_question) and not has_explicit_quote and not has_dates and not has_budget_or_pax:
+            return "HOTEL_SEARCH"
+        # Bare "3-star hotel" or "three-star hotel" preference without explicit quote/dates
+        if has_star and not has_explicit_quote and not has_dates and not has_budget_or_pax and not is_question:
+            return "HOTEL_PREFERENCE_UPDATE"
+        # Short standalone hotel browse request like "hotels in Munnar"
+        if not has_explicit_quote and not has_dates and not has_budget_or_pax:
+            return "HOTEL_SEARCH"
+
+    # Transport search / pricing questions (unless part of a full trip/quote request)
+    if has_transport and not has_explicit_quote and not has_dates and not has_budget_or_pax:
+        if is_question or _HOTEL_SEARCH_ACTION_RE.search(clean) or _HOTEL_RATE_RE.search(clean):
+            return "TRANSPORT_SEARCH"
+
+    # Sightseeing questions (no dates required!)
+    if has_sightseeing and not has_explicit_quote and not has_dates and not has_budget_or_pax:
+        return "SIGHTSEEING_SEARCH"
+
+    # Day-wise itinerary request (can work preliminarily without pricing/dates)
+    if _ITINERARY_REQUEST_RE.search(clean) and not has_dates and not has_budget_or_pax:
+        return "ITINERARY_REQUEST"
+
+    # Traveller count update when an existing trip is present (e.g. "Make it five members.")
+    if has_existing and _TRAVELLER_UPDATE_RE.search(clean) and not has_dates and not has_explicit_quote:
+        return "TRAVELLER_COUNT_UPDATE"
+
+    # General travel questions (e.g. best time to visit, destinations offered)
+    if _GENERAL_TRAVEL_RE.search(clean) and not has_explicit_quote and not has_dates and not has_budget_or_pax:
+        return "GENERAL_TRAVEL_QUESTION"
+
+    # Quotation / trip workflow intents
+    if has_explicit_quote:
+        if re.search(r"\b(?:prepare|create|build|generate|give\s+me|continue|resume)\b.{0,20}\b(?:quote|quotation)\b", clean, re.I):
+            return "QUOTATION_REQUEST"
+        return "NEW_TRIP_REQUEST"
+
+    if has_existing and has_quote_signal:
+        return "TRIP_FOLLOWUP"
+
+    if has_quote_signal:
+        return "NEW_TRIP_REQUEST"
+
+    return "OUT_OF_SCOPE"
 
 
-def _latest_human_text(state: AgentState) -> str:
-    for msg in reversed(state.get("messages") or []):
-        if isinstance(msg, HumanMessage):
-            return msg.content if isinstance(msg.content, str) else str(msg.content)
-    return (state.get("raw_request") or "").strip()
+def classify_user_intent(text: str, existing_trip: dict[str, Any] | None = None) -> str:
+    """Classify customer message intent into routing keys (backward-compatible).
+
+    Preserves legacy return values tested by existing suites:
+    greeting, unauthorized_approval, status_query, revision_request,
+    policy_query, mixed, follow_up, quotation, unrelated
+    And adds Day 12 specialized routing keys:
+    hotel_search, hotel_rate_search, hotel_preference_update,
+    transport_search, sightseeing_search, general_travel_question
+    """
+    clean = (text or "").strip()
+    if not clean:
+        return "greeting"
+
+    canonical = classify_intent(clean, existing_trip)
+    # Preserve "mixed" routing for requests combining explicit policy + quotation signals
+    if canonical == "POLICY_QUESTION" and _QUOTATION_EXPLICIT_RE.search(clean):
+        return "mixed"
+
+    mapping = {
+        "GREETING": "greeting",
+        "UNAUTHORIZED_ACTION": "unauthorized_approval",
+        "QUOTATION_STATUS": "status_query",
+        "QUOTATION_REVISION": "revision_request",
+        "POLICY_QUESTION": "policy_query",
+        "HOTEL_SEARCH": "hotel_search",
+        "HOTEL_RATE_SEARCH": "hotel_rate_search",
+        "HOTEL_PREFERENCE_UPDATE": "hotel_preference_update",
+        "TRANSPORT_SEARCH": "transport_search",
+        "SIGHTSEEING_SEARCH": "sightseeing_search",
+        "ITINERARY_REQUEST": "itinerary_request",
+        "TRAVELLER_COUNT_UPDATE": "traveller_update",
+        "GENERAL_TRAVEL_QUESTION": "general_travel_question",
+        "TRIP_FOLLOWUP": "follow_up",
+        "NEW_TRIP_REQUEST": "quotation",
+        "QUOTATION_REQUEST": "quotation",
+        "OUT_OF_SCOPE": "unrelated",
+    }
+    return mapping.get(canonical, "unrelated")
+
+
+def _format_money_inr(amount: float | Decimal | None, currency: str = "INR") -> str:
+    if amount is None:
+        return "N/A"
+    val = float(amount)
+    if val.is_integer():
+        return f"{currency} {int(val):,}"
+    return f"{currency} {val:,.2f}"
+
+
+def _pending_trip_reminder(trip_request: dict[str, Any] | None, missing_fields: list[str] | None = None) -> str:
+    """Brief non-intrusive reminder so customer knows they can resume their quote."""
+    if not _has_existing_trip(trip_request):
+        return ""
+    dest = (trip_request or {}).get("destination") or "your trip"
+    missing = list(missing_fields or [])
+    if missing:
+        nice = []
+        if "start_date" in missing or "end_date" in missing:
+            nice.append("travel dates")
+        if "adults" in missing:
+            nice.append("number of adults")
+        if "destination" in missing:
+            nice.append("destination")
+        if nice:
+            return (
+                f"\n\nWhenever you're ready to continue your {dest} quotation, "
+                f"just share your {' and '.join(nice)}."
+            )
+    return f"\n\nWhenever you're ready, we can continue with your {dest} quotation."
+
+
+def handle_traveller_count_update(
+    message: str,
+    trip_request: dict[str, Any] | None = None,
+    *,
+    missing_fields: list[str] | None = None,
+) -> dict[str, Any]:
+    """Update traveller count/composition while preserving all existing trip fields."""
+    from app.llm import extract_traveller_details
+
+    updated = dict(trip_request or {})
+    pax = extract_traveller_details(message)
+    missing = list(missing_fields or [])
+
+    if pax["adults"] is not None:
+        updated["adults"] = int(pax["adults"])
+        if pax["children"] is not None:
+            updated["children"] = int(pax["children"])
+        total = int(updated["adults"]) + int(updated.get("children") or 0)
+        updated["total_travellers"] = total
+        updated.pop("needs_traveller_composition", None)
+        missing = [f for f in missing if f != "adults"]
+        comp_text = (
+            f"{updated['adults']} adult(s)"
+            + (f" and {updated['children']} child(ren)" if updated.get("children") else "")
+        )
+        reply = f"Got it — I've updated the travellers to {comp_text} (total {total})."
+    elif pax["total_travellers"] is not None:
+        total = int(pax["total_travellers"])
+        updated["total_travellers"] = total
+        # Do NOT assume all members are adults when composition affects pricing.
+        updated["needs_traveller_composition"] = True
+        dest = updated.get("destination")
+        dur = updated.get("duration_days")
+        ctx_parts = []
+        if dur:
+            ctx_parts.append(f"{dur}-day")
+        if dest:
+            ctx_parts.append(f"{dest} trip")
+        prefix = f"your {' '.join(ctx_parts)}" if ctx_parts else "your trip"
+        reply = (
+            f"I've updated the total group size for {prefix} to {total} members. "
+            "Because pricing and room occupancy depend on adult vs. child counts, "
+            "how many of the "
+            f"{total} travellers are adults and how many are children?"
+        )
+        preserved_parts = []
+        if dest:
+            preserved_parts.append(f"destination: {dest}")
+        if dur:
+            preserved_parts.append(f"duration: {dur} days")
+        if updated.get("start_date") and updated.get("end_date"):
+            preserved_parts.append(f"dates: {updated['start_date']} to {updated['end_date']}")
+        if updated.get("budget") is not None:
+            preserved_parts.append(f"budget: INR {updated['budget']}")
+        if preserved_parts:
+            reply += f"\n\nPreserved details: {', '.join(preserved_parts)}."
+        return {
+            "reply": reply,
+            "classified_intent": "TRAVELLER_COUNT_UPDATE",
+            "updated_trip": updated,
+            "missing_fields": missing,
+        }
+    else:
+        return {
+            "reply": (
+                "How many adults and children will be travelling? "
+                "Your other trip details are preserved."
+            ),
+            "classified_intent": "TRAVELLER_COUNT_UPDATE",
+            "updated_trip": updated,
+            "missing_fields": missing,
+        }
+
+    preserved_parts = []
+    if updated.get("destination"):
+        preserved_parts.append(f"destination: {updated['destination']}")
+    if updated.get("duration_days"):
+        preserved_parts.append(f"duration: {updated['duration_days']} days")
+    if updated.get("start_date") and updated.get("end_date"):
+        preserved_parts.append(f"dates: {updated['start_date']} to {updated['end_date']}")
+    if updated.get("budget") is not None:
+        preserved_parts.append(f"budget: INR {updated['budget']}")
+    if updated.get("hotel_category"):
+        preserved_parts.append(f"hotel: {updated['hotel_category']}")
+    if preserved_parts:
+        reply += f" All your previous details are saved ({', '.join(preserved_parts)})."
+    reminder = _pending_trip_reminder(updated, missing)
+    if reminder:
+        reply += reminder
+
+    return {
+        "reply": reply,
+        "classified_intent": "TRAVELLER_COUNT_UPDATE",
+        "updated_trip": updated,
+        "missing_fields": missing,
+    }
+
+
+def handle_itinerary_request(
+    message: str,
+    trip_request: dict[str, Any] | None = None,
+    *,
+    existing_itinerary: list[dict[str, Any]] | None = None,
+    data_dir: Path | str | None = None,
+) -> dict[str, Any]:
+    """Return an existing itinerary or build a grounded preliminary day-wise itinerary."""
+    trip = dict(trip_request or {})
+    dest = extract_destination_hint(message, trip)
+
+    # Return already-generated itinerary when available
+    if existing_itinerary and isinstance(existing_itinerary, list) and len(existing_itinerary) > 0:
+        lines = [
+            f"Here is your {len(existing_itinerary)}-day itinerary for {dest or trip.get('destination') or 'your trip'}:",
+            "",
+        ]
+        for day in existing_itinerary:
+            if not isinstance(day, dict):
+                continue
+            dnum = day.get("day_number") or ""
+            title = day.get("title") or f"Day {dnum}"
+            date_str = f" ({day['travel_date']})" if day.get("travel_date") else ""
+            lines.append(f"Day {dnum}{date_str}: {title}")
+            for act in day.get("activities") or []:
+                if isinstance(act, str):
+                    lines.append(f"- {act}")
+                elif isinstance(act, dict):
+                    lines.append(f"- {act.get('name') or act.get('title') or act.get('activity_name') or 'Activity'}")
+            lines.append("")
+        return {
+            "reply": "\n".join(lines).strip(),
+            "classified_intent": "ITINERARY_REQUEST",
+            "itinerary": list(existing_itinerary),
+            "is_preliminary": False,
+        }
+
+    if not dest:
+        return {
+            "reply": (
+                "Which destination would you like a day-wise itinerary for? "
+                "(For example: Munnar, Alleppey, Goa, Ooty, Jaipur, Manali, Coorg, Udaipur, Darjeeling, or Kodaikanal.)"
+            ),
+            "classified_intent": "ITINERARY_REQUEST",
+            "itinerary": [],
+            "is_preliminary": True,
+        }
+
+    from app.llm import _offline_extract
+    from app.schemas import TripRequest
+
+    extracted = _offline_extract(TripRequest, message)
+    duration_days = int(
+        extracted.duration_days
+        or trip.get("duration_days")
+        or 3
+    )
+    if duration_days < 1:
+        duration_days = 3
+
+    res = get_sightseeing_info_data(destination=dest, data_dir=data_dir)
+    attractions = list(res.get("results") or []) if res.get("status") == "ok" else []
+    dest_name = res.get("destination_name") or dest
+
+    start_iso = trip.get("start_date") or (extracted.start_date.isoformat() if extracted.start_date else None)
+    if start_iso:
+        start_d = date.fromisoformat(str(start_iso))
+        end_d = start_d + timedelta(days=duration_days - 1)
+        itin = _build_deterministic_itinerary(
+            {
+                "destination": dest_name,
+                "start_date": start_d.isoformat(),
+                "end_date": end_d.isoformat(),
+                "duration_days": duration_days,
+            },
+            attractions,
+        )
+    else:
+        # Build a date-free preliminary itinerary without inventing travel dates
+        itin = []
+        middle_days = max(0, duration_days - 2)
+        att_idx = 0
+        for day_num in range(1, duration_days + 1):
+            if day_num == 1:
+                title = f"Arrival in {dest_name} and Check-in"
+                activities = [
+                    f"Arrive in {dest_name} and transfer to hotel",
+                    "Check in to your selected hotel and rest",
+                    "Optional evening leisure walk nearby",
+                ]
+                att_ids: list[str] = []
+                notes = "Schedule subject to arrival time."
+            elif day_num == duration_days:
+                title = f"Check-out and Departure from {dest_name}"
+                activities = [
+                    "Breakfast at hotel and check out",
+                    "Transfer to departure point",
+                ]
+                att_ids = []
+                notes = "Confirm departure timings in advance."
+            else:
+                activities = []
+                att_ids = []
+                notes_parts = []
+                if att_idx < len(attractions):
+                    remaining_middle = max(1, middle_days - (day_num - 2))
+                    per_day = max(1, math.ceil((len(attractions) - att_idx) / remaining_middle))
+                    batch = attractions[att_idx : att_idx + per_day]
+                    att_idx += len(batch)
+                    for att in batch:
+                        name = att.get("attraction_name", "Attraction")
+                        dur = att.get("visit_duration_hours")
+                        label = f"Visit {name}" + (f" ({dur} hrs)" if dur else "")
+                        activities.append(label)
+                        if att.get("attraction_id"):
+                            att_ids.append(str(att["attraction_id"]))
+                        if att.get("opening_time") and att.get("closing_time"):
+                            notes_parts.append(f"{name}: {att['opening_time']}-{att['closing_time']} (synthetic hours)")
+                    title = f"{dest_name} Sightseeing (Day {day_num})"
+                else:
+                    activities.append(f"Leisure time and local exploration in {dest_name}")
+                    title = f"Leisure Day in {dest_name}"
+                    notes_parts.append("No additional sightseeing attractions available in the synthetic dataset.")
+                notes = "; ".join(notes_parts) if notes_parts else "Synthetic attraction schedule."
+
+            itin.append(
+                {
+                    "day_number": day_num,
+                    "travel_date": None,
+                    "title": title,
+                    "activity_name": f"{title}: " + "; ".join(activities),
+                    "activities": activities,
+                    "attraction_ids": att_ids,
+                    "transport_required": True,
+                    "notes": notes,
+                }
+            )
+
+    lines = [
+        f"Here is a preliminary {duration_days}-day itinerary for {dest_name} (this is not a final priced quotation):",
+        "",
+    ]
+    for day in itin:
+        date_str = f" ({day['travel_date']})" if day.get("travel_date") else ""
+        lines.append(f"Day {day['day_number']}{date_str}: {day['title']}")
+        for act in day["activities"]:
+            lines.append(f"- {act}")
+        lines.append("")
+    lines.append(
+        "Note: Attraction names, durations, and timings come from synthetic demonstration data. "
+        "To turn this into a priced quotation, share your travel dates and adult/child counts."
+    )
+    return {
+        "reply": "\n".join(lines).strip(),
+        "classified_intent": "ITINERARY_REQUEST",
+        "itinerary": itin,
+        "is_preliminary": True,
+    }
+
+
+def handle_hotel_search(
+    message: str,
+    trip_request: dict[str, Any] | None = None,
+    *,
+    data_dir: Path | str | None = None,
+    missing_fields: list[str] | None = None,
+) -> dict[str, Any]:
+    """Handle HOTEL_SEARCH requests (catalog lookup or ambiguity clarification)."""
+    dest = extract_destination_hint(message, trip_request)
+    category = extract_hotel_category_hint(message)
+    clean = (message or "").strip().lower()
+
+    # Ambiguous request such as "Tell me about hotels."
+    is_vague = bool(
+        re.fullmatch(
+            r"(?:tell\s+me\s+about|about|info(?:rmation)?\s+(?:on|about)|hotels?)\s+(?:the\s+)?hotels?(?:\s+in\s+[a-z\s]+)?[?.!]*",
+            clean,
+        )
+    )
+    if is_vague:
+        if dest:
+            reply = (
+                f"I'd be happy to help with hotels in {dest}! What would you like to check?\n"
+                f"- Hotel options in {dest} (categories, room types, meal plans)\n"
+                f"- Hotel prices/rates (share your travel dates and traveller count for valid rates)\n"
+                "- Hotel policies (check-in/check-out times, photo ID, extra beds)"
+            )
+        else:
+            reply = (
+                "I'd be happy to help with hotels! Please let me know which destination you're "
+                "interested in and whether you'd like:\n"
+                "- Available hotel options\n"
+                "- Hotel prices/rates\n"
+                "- Hotel check-in and stay policies"
+            )
+        return {
+            "reply": reply,
+            "classified_intent": "HOTEL_SEARCH",
+            "results": [],
+            "count": 0,
+        }
+
+    if not dest:
+        return {
+            "reply": (
+                "Which destination would you like to see hotel options for? "
+                "(For example: Munnar, Alleppey, Goa, Ooty, Jaipur, Manali, Coorg, Udaipur, Darjeeling, or Kodaikanal.)"
+            ),
+            "classified_intent": "HOTEL_SEARCH",
+            "results": [],
+            "count": 0,
+        }
+
+    res = list_hotels_catalog_data(destination=dest, hotel_category=category, data_dir=data_dir)
+    if res.get("status") != "ok" or not res.get("results"):
+        return {
+            "reply": res.get("message") or f"No hotel catalog entries found for {dest}.",
+            "classified_intent": "HOTEL_SEARCH",
+            "results": [],
+            "count": 0,
+        }
+
+    dest_name = res.get("destination_name") or dest
+    cat_label = f"{category} " if category else ""
+    hotels = list(res["results"])
+    lines = [
+        f"Here are the {cat_label}hotel catalog options for {dest_name} (from our synthetic demonstration dataset):",
+        "",
+    ]
+    for h in hotels[:10]:
+        meal = h.get("meal_plan") or "Standard"
+        occ = h.get("max_occupancy") or 2
+        rate_str = _format_money_inr(h.get("rate_per_night"), h.get("currency") or "INR")
+        lines.append(
+            f"- {h['hotel_name']} ({h['hotel_category']}, {h['room_type']} room, up to {occ} guests, {meal}) — {rate_str}/night"
+        )
+
+    trip = dict(trip_request or {})
+    has_dates = bool(trip.get("start_date") and trip.get("end_date"))
+    lines.append("")
+    if has_dates:
+        lines.append(
+            f"Note: These are synthetic catalog entries and do not guarantee live room availability "
+            f"for {trip['start_date']} to {trip['end_date']}."
+        )
+    else:
+        lines.append(
+            "Note: These are synthetic catalog entries and do not guarantee live room availability. "
+            "If you'd like to check valid date-specific rates, please share your preferred travel dates."
+        )
+    reminder = _pending_trip_reminder(trip_request, missing_fields)
+    if reminder and has_dates:
+        lines.append(reminder.strip())
+
+    return {
+        "reply": "\n".join(lines),
+        "classified_intent": "HOTEL_SEARCH",
+        "results": hotels,
+        "count": len(hotels),
+    }
+
+
+def handle_hotel_rate_search(
+    message: str,
+    trip_request: dict[str, Any] | None = None,
+    *,
+    data_dir: Path | str | None = None,
+    missing_fields: list[str] | None = None,
+) -> dict[str, Any]:
+    """Handle HOTEL_RATE_SEARCH requests using search_hotel_rates_data when dates & occupancy exist."""
+    from app.llm import _offline_extract
+    from app.schemas import TripRequest
+
+    trip = dict(trip_request or {})
+    dest = extract_destination_hint(message, trip)
+    category = extract_hotel_category_hint(message) or trip.get("hotel_category")
+
+    # Extract any dates or adult counts mentioned directly in this message
+    extracted_trip = _offline_extract(TripRequest, message)
+    start_date = (
+        extracted_trip.start_date.isoformat()
+        if extracted_trip.start_date
+        else trip.get("start_date")
+    )
+    end_date = (
+        extracted_trip.end_date.isoformat()
+        if extracted_trip.end_date
+        else trip.get("end_date")
+    )
+    adults = extracted_trip.adults or trip.get("adults")
+    children = extracted_trip.children if extracted_trip.children is not None else int(trip.get("children") or 0)
+
+    missing: list[str] = []
+    if not dest:
+        missing.append("destination")
+    if not (start_date and end_date):
+        missing.append("travel dates (check-in and check-out)")
+    if not adults:
+        missing.append("number of adults")
+
+    if missing:
+        cat_label = f"{category} " if category else ""
+        dest_label = f" in {dest}" if dest else ""
+        lines = [
+            f"To check valid {cat_label}hotel rates{dest_label}, please share:",
+        ]
+        for item in missing:
+            lines.append(f"- {item.capitalize() if item[0].islower() else item}")
+
+        # Show non-date-validated catalog reference entries if destination is known
+        if dest:
+            cat_res = list_hotels_catalog_data(destination=dest, hotel_category=category, data_dir=data_dir)
+            if cat_res.get("status") == "ok" and cat_res.get("results"):
+                lines.append("")
+                lines.append(
+                    f"In the meantime, here are the matching {cat_label}catalog entries in {cat_res.get('destination_name') or dest} "
+                    "(synthetic demonstration catalog — dates are still required to verify valid rate dates):"
+                )
+                for h in cat_res["results"][:6]:
+                    lines.append(
+                        f"- {h['hotel_name']} ({h['hotel_category']}, {h['room_type']} room, up to {h['max_occupancy']} guests, {h['meal_plan']}) — "
+                        f"{_format_money_inr(h['rate_per_night'], h.get('currency') or 'INR')}/night"
+                    )
+        return {
+            "reply": "\n".join(lines),
+            "classified_intent": "HOTEL_RATE_SEARCH",
+            "missing_fields": missing,
+            "results": [],
+            "count": 0,
+        }
+
+    rate_res = search_hotel_rates_data(
+        destination=str(dest),
+        check_in=str(start_date),
+        check_out=str(end_date),
+        adults=int(adults),
+        children=int(children),
+        hotel_category=str(category) if category else None,
+        data_dir=data_dir,
+    )
+    if rate_res.get("status") != "ok" or not rate_res.get("results"):
+        return {
+            "reply": rate_res.get("message") or f"No valid hotel rates found for {dest} on those dates.",
+            "classified_intent": "HOTEL_RATE_SEARCH",
+            "results": [],
+            "count": 0,
+        }
+
+    dest_name = rate_res.get("destination_name") or dest
+    cat_label = f"{category} " if category else ""
+    nights = rate_res.get("nights")
+    lines = [
+        f"Here are the valid {cat_label}hotel rates in {dest_name} for {start_date} to {end_date} "
+        f"({nights} night(s), {adults} adult(s)" + (f", {children} child(ren)" if children else "") + "):",
+        "",
+    ]
+    for h in rate_res["results"][:10]:
+        rate_str = _format_money_inr(h.get("rate_per_night"), h.get("currency") or "INR")
+        req_rooms = h.get("required_rooms") or 1
+        room_word = "room" if req_rooms == 1 else "rooms"
+        lines.append(
+            f"- {h['hotel_name']} ({h['hotel_category']}, {h['room_type']}, {h['meal_plan']}) — "
+            f"{rate_str}/night per room ({req_rooms} {room_word} needed for your group)"
+        )
+    lines.append("")
+    lines.append(
+        "Note: Rates are from a synthetic demonstration catalog and do not guarantee live room availability."
+    )
+    return {
+        "reply": "\n".join(lines),
+        "classified_intent": "HOTEL_RATE_SEARCH",
+        "results": rate_res["results"],
+        "count": len(rate_res["results"]),
+    }
+
+
+def handle_hotel_preference_update(
+    message: str,
+    trip_request: dict[str, Any] | None = None,
+    *,
+    missing_fields: list[str] | None = None,
+) -> dict[str, Any]:
+    """Update hotel preference in trip_request while preserving all previously collected fields."""
+    updated = dict(trip_request or {})
+    category = extract_hotel_category_hint(message)
+    vehicle = extract_vehicle_type_hint(message)
+
+    changes: list[str] = []
+    if category:
+        updated["hotel_category"] = category
+        changes.append(f"hotel category to {category}")
+    if vehicle:
+        updated["transport_preference"] = vehicle
+        changes.append(f"transport preference to {vehicle}")
+    if re.search(r"\bAC\b", message or ""):
+        prev_req = str(updated.get("special_requirements") or "").strip()
+        if "AC transport required" not in prev_req:
+            updated["special_requirements"] = f"{prev_req}; AC transport required".strip("; ")
+        changes.append("AC transport preference")
+
+    if not changes:
+        return {
+            "reply": (
+                "Which hotel category would you prefer (for example, 3-Star, 4-Star, or 5-Star)? "
+                "Your existing trip details are preserved."
+            ),
+            "classified_intent": "HOTEL_PREFERENCE_UPDATE",
+            "updated_trip": updated,
+        }
+
+    # Summarize preserved fields clearly without asking again for them
+    preserved_parts: list[str] = []
+    if updated.get("destination"):
+        preserved_parts.append(f"destination: {updated['destination']}")
+    if updated.get("duration_days"):
+        preserved_parts.append(f"duration: {updated['duration_days']} days")
+    if updated.get("adults"):
+        preserved_parts.append(f"adults: {updated['adults']}")
+    if updated.get("start_date") and updated.get("end_date"):
+        preserved_parts.append(f"dates: {updated['start_date']} to {updated['end_date']}")
+    if updated.get("budget") is not None:
+        preserved_parts.append(f"budget: INR {updated['budget']}")
+
+    reply = f"Got it — I've updated your {' and '.join(changes)}."
+    if preserved_parts:
+        reply += f" All your previous details are saved ({', '.join(preserved_parts)})."
+    reminder = _pending_trip_reminder(updated, missing_fields)
+    if reminder:
+        reply += reminder
+
+    return {
+        "reply": reply,
+        "classified_intent": "HOTEL_PREFERENCE_UPDATE",
+        "updated_trip": updated,
+    }
+
+
+def handle_transport_search(
+    message: str,
+    trip_request: dict[str, Any] | None = None,
+    *,
+    data_dir: Path | str | None = None,
+) -> dict[str, Any]:
+    """Handle TRANSPORT_SEARCH queries using rate search (when dates exist) or catalog lookup."""
+    trip = dict(trip_request or {})
+    dest = extract_destination_hint(message, trip)
+    vehicle = extract_vehicle_type_hint(message)
+    ac_req = True if re.search(r"\bAC\b", message or "") else None
+    if not dest:
+        return {
+            "reply": (
+                "Which destination would you like to check transport options for? "
+                "(For example: Munnar, Alleppey, Goa, Ooty, Jaipur, Manali, Coorg, Udaipur, Darjeeling, or Kodaikanal.)"
+            ),
+            "classified_intent": "TRANSPORT_SEARCH",
+            "results": [],
+            "count": 0,
+        }
+
+    start_date = trip.get("start_date")
+    end_date = trip.get("end_date")
+    adults = trip.get("adults")
+    children = int(trip.get("children") or 0)
+
+    if start_date and end_date and adults:
+        res = search_transport_rates_data(
+            destination=str(dest),
+            travellers=int(adults) + children,
+            start_date=str(start_date),
+            end_date=str(end_date),
+            vehicle_type=vehicle,
+            ac_required=ac_req,
+            data_dir=data_dir,
+        )
+        intro = (
+            f"Here are the valid transport options in {res.get('destination_name') or dest} "
+            f"for {start_date} to {end_date} ({int(adults) + children} traveller(s)):"
+        )
+    else:
+        res = list_transport_catalog_data(
+            destination=str(dest),
+            vehicle_type=vehicle,
+            ac_required=ac_req,
+            travellers=int(adults) + children if adults else None,
+            data_dir=data_dir,
+        )
+        intro = (
+            f"Here are the transport catalog options for {res.get('destination_name') or dest} "
+            "(from our synthetic demonstration dataset):"
+        )
+
+    if res.get("status") != "ok" or not res.get("results"):
+        return {
+            "reply": res.get("message") or f"No transport options found for {dest}.",
+            "classified_intent": "TRANSPORT_SEARCH",
+            "results": [],
+            "count": 0,
+        }
+
+    lines = [intro, ""]
+    for t in res["results"][:8]:
+        ac_label = "AC" if t.get("ac_available") else "Non-AC"
+        rate_str = _format_money_inr(t.get("rate_per_day"), t.get("currency") or "INR")
+        allow = t.get("driver_allowance")
+        allow_str = f", driver allowance {_format_money_inr(allow, t.get('currency') or 'INR')}/day" if allow is not None else ""
+        lines.append(
+            f"- {t['vehicle_type']} ({ac_label}, seats {t['seating_capacity']}) — {rate_str}/day{allow_str}"
+        )
+    lines.append("")
+    if not (start_date and end_date):
+        lines.append(
+            "Note: These are synthetic catalog rates. Please share your travel dates to verify valid dates for a quotation."
+        )
+    else:
+        lines.append(
+            "Note: Rates are from a synthetic demonstration catalog. Final package pricing is computed by our deterministic pricing engine."
+        )
+    return {
+        "reply": "\n".join(lines),
+        "classified_intent": "TRANSPORT_SEARCH",
+        "results": res["results"],
+        "count": len(res["results"]),
+    }
+
+
+def handle_sightseeing_search(
+    message: str,
+    trip_request: dict[str, Any] | None = None,
+    *,
+    data_dir: Path | str | None = None,
+) -> dict[str, Any]:
+    """Handle SIGHTSEEING_SEARCH queries using get_sightseeing_info_data (no dates needed)."""
+    dest = extract_destination_hint(message, trip_request)
+    if not dest:
+        return {
+            "reply": (
+                "Which destination would you like to see sightseeing attractions for? "
+                "(For example: Munnar, Alleppey, Goa, Ooty, Jaipur, Manali, Coorg, Udaipur, Darjeeling, or Kodaikanal.)"
+            ),
+            "classified_intent": "SIGHTSEEING_SEARCH",
+            "results": [],
+            "count": 0,
+        }
+
+    res = get_sightseeing_info_data(destination=dest, data_dir=data_dir)
+    if res.get("status") != "ok" or not res.get("results"):
+        return {
+            "reply": res.get("message") or f"No sightseeing attractions found for {dest}.",
+            "classified_intent": "SIGHTSEEING_SEARCH",
+            "results": [],
+            "count": 0,
+        }
+
+    dest_name = res.get("destination_name") or dest
+    lines = [
+        f"Here are the sightseeing attractions for {dest_name} (from our synthetic demonstration dataset):",
+        "",
+    ]
+    for a in res["results"][:10]:
+        hours = ""
+        if a.get("opening_time") and a.get("closing_time"):
+            hours = f", {a['opening_time']}-{a['closing_time']}"
+        fee = _format_money_inr(a.get("entry_fee_adult"), "INR")
+        lines.append(
+            f"- {a['attraction_name']} ({a['attraction_type']}, ~{a['visit_duration_hours']} hrs{hours}, adult entry {fee})"
+        )
+    lines.append("")
+    lines.append(
+        "Note: Attraction details, timings, and entry fees are synthetic demonstration data."
+    )
+    return {
+        "reply": "\n".join(lines),
+        "classified_intent": "SIGHTSEEING_SEARCH",
+        "results": res["results"],
+        "count": len(res["results"]),
+    }
+
+
+def handle_general_travel_question(
+    message: str,
+    trip_request: dict[str, Any] | None = None,
+    *,
+    data_dir: Path | str | None = None,
+) -> dict[str, Any]:
+    """Handle GENERAL_TRAVEL_QUESTION using the approved destinations dataset."""
+    from app.tools.database_lookup import load_dataset, resolve_destination
+
+    dest = extract_destination_hint(message, trip_request)
+    if re.search(r"\bdestinations?\b", message or "", re.I) and not dest:
+        try:
+            rows = load_dataset("destinations", data_dir=data_dir)
+            names = [r["destination_name"] for r in rows if str(r.get("is_active", "")).lower() == "true"]
+            return {
+                "reply": (
+                    f"We currently offer synthetic demonstration packages for: {', '.join(names)}. "
+                    "Tell me which destination interests you to explore hotels, transport, sightseeing, or a quotation."
+                ),
+                "classified_intent": "GENERAL_TRAVEL_QUESTION",
+            }
+        except Exception:
+            pass
+
+    if dest:
+        row, err = resolve_destination(dest, data_dir=data_dir)
+        if row and not err:
+            return {
+                "reply": (
+                    f"{row['destination_name']} ({row['state']}, {row['destination_type']}): "
+                    f"{row['description']} Recommended duration: {row['recommended_days']} days. "
+                    f"Best season: {row['best_season']} (synthetic demonstration data)."
+                ),
+                "classified_intent": "GENERAL_TRAVEL_QUESTION",
+            }
+
+    return {
+        "reply": (
+            "I can help you explore our demonstration destinations (Munnar, Alleppey, Goa, Ooty, Jaipur, "
+            "Manali, Coorg, Udaipur, Darjeeling, Kodaikanal), check hotels, transport, sightseeing, "
+            "travel policies, or build a custom quotation."
+        ),
+        "classified_intent": "GENERAL_TRAVEL_QUESTION",
+    }
+
+
+_RAG_STOPWORDS = frozenset(
+    {
+        "what", "is", "the", "are", "for", "and", "with", "about", "your", "our",
+        "can", "how", "does", "do", "tell", "me", "give", "please", "policy",
+        "policies", "guidelines", "requirements", "rules", "information", "info",
+        "this", "that", "there", "have", "will", "from", "into", "when", "where",
+    }
+)
+
+
+def _is_metadata_overview_chunk(item: dict[str, Any]) -> bool:
+    """Detect boilerplate Overview/header chunks containing only doc metadata & disclaimer."""
+    section = str(item.get("section") or "").strip().lower()
+    content = str(item.get("content") or "")
+    if section == "overview":
+        return True
+    if "**Document ID:**" in content and len(content) < 600:
+        return True
+    return False
+
+
+def _query_keywords(query: str) -> set[str]:
+    tokens = re.findall(r"[a-z0-9]{3,}", (query or "").lower())
+    return {t for t in tokens if t not in _RAG_STOPWORDS}
+
+
+def _strip_markdown_clean(text: str) -> str:
+    """Remove raw Markdown syntax while preserving natural readable prose."""
+    cleaned_lines: list[str] = []
+    for raw_line in (text or "").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        # Skip raw document title / metadata / disclaimer blockquote lines
+        if line.startswith("#"):
+            continue
+        if re.match(r"^[-*]\s*\*\*(?:Document ID|Version|Category|Effective Date|Last Updated):", line, re.I):
+            continue
+        if "synthetic demonstration disclaimer" in line.lower():
+            continue
+        line = re.sub(r"^>\s*", "", line)
+        line = re.sub(r"^[-*]\s+", "", line)
+        line = re.sub(r"\*\*(.+?)\*\*", r"\1", line)
+        line = re.sub(r"__(.+?)__", r"\1", line)
+        line = re.sub(r"`([^`]+)`", r"\1", line)
+        line = re.sub(r"\s+", " ", line).strip()
+        if line:
+            if not line.endswith((".", "!", "?", ":")):
+                line += "."
+            cleaned_lines.append(line)
+    return " ".join(cleaned_lines)
+
+
+def _filter_relevant_rag_results(query: str, results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Drop metadata-only overview chunks and off-topic chunks when better hits exist."""
+    if not results:
+        return []
+    substantive = [r for r in results if not _is_metadata_overview_chunk(r)]
+    pool = substantive if substantive else list(results)
+
+    kws = _query_keywords(query)
+    if not kws:
+        return pool[:3]
+
+    # Keep chunks from the primary matched policy document (already excludes Overview metadata)
+    # and any other chunk that directly shares query keywords.
+    top_source = str(pool[0].get("source_filename") or "")
+    matched: list[dict[str, Any]] = []
+    for item in pool:
+        haystack = f"{item.get('section', '')} {item.get('content', '')}".lower()
+        overlap = sum(1 for kw in kws if kw in haystack or kw[:5] in haystack)
+        same_doc = bool(top_source and str(item.get("source_filename") or "") == top_source)
+        if same_doc or overlap > 0:
+            matched.append(item)
+
+    # Only include secondary documents if they have strong keyword overlap
+    filtered: list[dict[str, Any]] = []
+    for item in matched:
+        same_doc = bool(top_source and str(item.get("source_filename") or "") == top_source)
+        if same_doc:
+            filtered.append(item)
+        else:
+            haystack = f"{item.get('section', '')} {item.get('content', '')}".lower()
+            overlap = sum(1 for kw in kws if kw in haystack or kw[:5] in haystack)
+            if overlap >= min(2, len(kws)):
+                filtered.append(item)
+
+    return filtered[:3] if filtered else pool[:2]
 
 
 def _format_grounded_rag_answer(
@@ -134,7 +1275,10 @@ def _format_grounded_rag_answer(
     retrieval_status: str,
     results: list[dict[str, Any]],
 ) -> str:
-    """Build a concise, grounded policy answer with explicit citations (offline-safe)."""
+    """Build a concise, natural, grounded policy answer with clean citations (offline-safe).
+
+    Never dumps raw Markdown headers, document IDs, truncated sentences, or unrelated FAQs.
+    """
     if retrieval_status == "index_missing":
         return (
             "The travel policy knowledge base index is not currently available, so I cannot "
@@ -145,30 +1289,57 @@ def _format_grounded_rag_answer(
     if retrieval_status != "ok" or not results:
         return (
             "I could not find relevant policy information in the synthetic knowledge base "
-            f"for: '{query}'. Please contact a human travel consultant for clarification. "
-            "(Note: No policy details were fabricated.)"
+            f"for: '{query}'. Please contact a human travel consultant for clarification."
         )
 
-    lines = [
-        "According to the synthetic demonstration travel policy documents:"
-    ]
+    relevant = _filter_relevant_rag_results(query, results)
+    bullet_lines: list[str] = []
     sources_seen: list[str] = []
-    for item in results[:3]:
-        excerpt = str(item.get("content") or "").strip()
-        if len(excerpt) > 360:
-            excerpt = excerpt[:357].rstrip() + "..."
+
+    for item in relevant:
+        sec = str(item.get("section") or "").strip()
+        raw_content = str(item.get("content") or "").strip()
+        for raw_line in raw_content.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            if line.startswith("#"):
+                continue
+            if re.match(r"^[-*]\s*\*\*(?:Document ID|Version|Category|Effective Date|Last Updated):", line, re.I):
+                continue
+            if "synthetic demonstration disclaimer" in line.lower():
+                continue
+            line = re.sub(r"^>\s*", "", line)
+            line = re.sub(r"^[-*]\s+", "", line)
+            line = re.sub(r"\*\*(.+?)\*\*", r"\1", line)
+            line = re.sub(r"__(.+?)__", r"\1", line)
+            line = re.sub(r"`([^`]+)`", r"\1", line)
+            line = re.sub(r"\s+", " ", line).strip()
+            if not line:
+                continue
+            if not line.endswith((".", "!", "?")):
+                line += "."
+            bullet_lines.append(f"- {line}")
+
         src = str(item.get("source_filename") or "unknown")
-        sec = str(item.get("section") or "General")
-        lines.append(f"- {excerpt}")
-        ref = f"{src}, {sec}"
+        ref = f"{src}, {sec}" if sec else src
         if ref not in sources_seen:
             sources_seen.append(ref)
 
-    lines.append("")
-    lines.append("Source: " + "; ".join(sources_seen))
+    if not bullet_lines:
+        # Fallback to plain cleaned text if a chunk only had disclaimer lines
+        cleaned = _strip_markdown_clean(str(results[0].get("content") or ""))
+        if cleaned:
+            bullet_lines.append(f"- {cleaned}")
+
+    lines: list[str] = ["Here is what our demonstration policy states:", ""]
+    lines.extend(bullet_lines)
+    if sources_seen:
+        lines.append("")
+        lines.append("Source: " + "; ".join(sources_seen))
     lines.append(
-        "(Disclaimer: These are synthetic demonstration policies. Authoritative package prices "
-        "come exclusively from structured datasets and calc_package_price.)"
+        "Note: These are synthetic demonstration policies. Authoritative package prices "
+        "come exclusively from our structured datasets and pricing engine."
     )
     return "\n".join(lines)
 
@@ -186,26 +1357,88 @@ def _extract_ac_required(trip: dict[str, Any], raw_request: str) -> bool | None:
     return None
 
 
+def _latest_human_text(state: AgentState) -> str:
+    for msg in reversed(state.get("messages") or []):
+        if isinstance(msg, HumanMessage):
+            return msg.content if isinstance(msg.content, str) else str(msg.content)
+    return (state.get("raw_request") or "").strip()
+
+
 def _build_clarification_payload(trip: dict[str, Any], missing_fields: list[str]) -> ClarificationResponse:
     prompts = {
         "destination": "Which destination would you like to visit?",
-        "start_date": "What is your preferred trip start date (YYYY-MM-DD)?",
+        "start_date": "What are your preferred travel start and end dates (for example, 2027-01-10 to 2027-01-14)?",
         "end_date": "What is your preferred trip end date (YYYY-MM-DD)?",
-        "adults": "How many adults will be travelling?",
+        "adults": (
+            f"Of the {trip['total_travellers']} travellers, how many are adults and how many are children?"
+            if trip.get("total_travellers")
+            else "How many adults (and children, if any) will be travelling?"
+        ),
     }
-    questions = [
-        prompts.get(field, f"Please provide your {field.replace('_', ' ')}.")
-        for field in missing_fields
-    ]
+    # Combine start_date + end_date into a single natural question when both are missing
+    questions: list[str] = []
+    if "start_date" in missing_fields and "end_date" in missing_fields:
+        for field in missing_fields:
+            if field == "start_date":
+                questions.append("What are your preferred travel dates (for example, January 10 to 14, 2027)?")
+            elif field == "end_date":
+                continue
+            else:
+                questions.append(prompts.get(field, f"Please provide your {field.replace('_', ' ')}."))
+    else:
+        questions = [
+            prompts.get(field, f"Please provide your {field.replace('_', ' ')}.")
+            for field in missing_fields
+        ]
+
+    # Mention optional preferences helpfully if not yet supplied (without blocking quote creation)
+    optional_hints: list[str] = []
+    if trip.get("budget") is None:
+        optional_hints.append("your budget")
+    if trip.get("hotel_category") is None:
+        optional_hints.append("preferred hotel category")
+    if trip.get("transport_preference") is None:
+        optional_hints.append("transportation preference")
+
     known = {
         k: v
         for k, v in trip.items()
         if v is not None and v != [] and k not in {"missing_fields"}
     }
-    message = (
-        "To prepare an accurate travel quotation, I need a few more details:\n"
-        + "\n".join(f"- {q}" for q in questions)
-    )
+
+    # Natural acknowledgement of already-extracted details
+    summary_parts: list[str] = []
+    if trip.get("duration_days"):
+        summary_parts.append(f"{trip['duration_days']}-day")
+    if trip.get("destination"):
+        summary_parts.append(f"{trip['destination']} trip")
+    elif summary_parts:
+        summary_parts.append("trip")
+    if trip.get("adults"):
+        adult_label = "adult" if int(trip["adults"]) == 1 else "adults"
+        if not summary_parts:
+            summary_parts.append("trip")
+        summary_parts.append(f"for {trip['adults']} {adult_label}")
+    elif trip.get("total_travellers"):
+        if not summary_parts:
+            summary_parts.append("trip")
+        summary_parts.append(f"for {trip['total_travellers']} members")
+
+    if summary_parts:
+        intro = f"I'd be happy to help you plan your {' '.join(summary_parts)}. To prepare your quotation, please share:"
+    else:
+        intro = "I'd be happy to help you plan your trip. To prepare an accurate quotation, please share:"
+
+    lines = [intro] + [f"- {q}" for q in questions]
+    if optional_hints:
+        if len(optional_hints) == 1:
+            hint_str = optional_hints[0]
+        elif len(optional_hints) == 2:
+            hint_str = f"{optional_hints[0]} or {optional_hints[1]}"
+        else:
+            hint_str = ", ".join(optional_hints[:-1]) + f", or {optional_hints[-1]}"
+        lines.append(f"\nIf you also have {hint_str}, feel free to share that too.")
+    message = "\n".join(lines)
     return ClarificationResponse(
         missing_fields=missing_fields,
         questions=questions,
@@ -393,11 +1626,143 @@ def _build_workflow_nodes(
                 quote_version=state.get("quote_version"),
                 details={"signals": signals},
             )
+        canonical_intent = classify_intent(latest_text, state.get("trip_request"))
         intent = classify_user_intent(latest_text, state.get("trip_request"))
         return sanitize_llm_state_update(
             {
                 "request_intent": intent,
+                "classified_intent": canonical_intent,
                 "retrieval_query": latest_text if intent in {"policy_query", "mixed"} else None,
+            }
+        )
+
+    # Day 12 A2. Catalog & rate query node (hotels, hotel rates, transport, sightseeing)
+    def catalog_query_node(state: AgentState) -> dict[str, Any]:
+        latest_text = _latest_human_text(state)
+        intent = str(state.get("request_intent") or "").strip().lower()
+        trip = dict(state.get("trip_request") or {})
+        missing = list(state.get("missing_fields") or [])
+        d_dir = _data_dir()
+
+        if intent == "hotel_rate_search":
+            res = handle_hotel_rate_search(latest_text, trip, data_dir=d_dir, missing_fields=missing)
+            update: dict[str, Any] = {
+                "hotel_options": list(res.get("results") or state.get("hotel_options") or []),
+                "final_response": res["reply"],
+                "messages": [AIMessage(content=res["reply"])],
+                "workflow_status": "hotel_rates_answered",
+            }
+        elif intent == "transport_search":
+            res = handle_transport_search(latest_text, trip, data_dir=d_dir)
+            update = {
+                "transport_options": list(res.get("results") or state.get("transport_options") or []),
+                "final_response": res["reply"],
+                "messages": [AIMessage(content=res["reply"])],
+                "workflow_status": "transport_answered",
+            }
+        elif intent == "sightseeing_search":
+            res = handle_sightseeing_search(latest_text, trip, data_dir=d_dir)
+            update = {
+                "sightseeing_options": list(res.get("results") or state.get("sightseeing_options") or []),
+                "final_response": res["reply"],
+                "messages": [AIMessage(content=res["reply"])],
+                "workflow_status": "sightseeing_answered",
+            }
+        elif intent == "itinerary_request":
+            res = handle_itinerary_request(
+                latest_text,
+                trip,
+                existing_itinerary=state.get("itinerary"),
+                data_dir=d_dir,
+            )
+            update = {
+                "itinerary": list(res.get("itinerary") or state.get("itinerary") or []),
+                "final_response": res["reply"],
+                "messages": [AIMessage(content=res["reply"])],
+                "workflow_status": "itinerary_answered",
+            }
+        else:
+            res = handle_hotel_search(latest_text, trip, data_dir=d_dir, missing_fields=missing)
+            update = {
+                "hotel_options": list(res.get("results") or state.get("hotel_options") or []),
+                "final_response": res["reply"],
+                "messages": [AIMessage(content=res["reply"])],
+                "workflow_status": "hotel_search_answered",
+            }
+        return sanitize_llm_state_update(update)
+
+    # Day 12 A3. Preference update node (updates hotel/transport preferences or traveller counts without losing state)
+    def preference_update_node(state: AgentState) -> dict[str, Any]:
+        latest_text = _latest_human_text(state)
+        intent = str(state.get("request_intent") or "").strip().lower()
+        trip = dict(state.get("trip_request") or {})
+        missing = list(state.get("missing_fields") or [])
+        if intent == "traveller_update":
+            res = handle_traveller_count_update(latest_text, trip, missing_fields=missing)
+            return sanitize_llm_state_update(
+                {
+                    "trip_request": res["updated_trip"],
+                    "missing_fields": res.get("missing_fields", missing),
+                    "final_response": res["reply"],
+                    "messages": [AIMessage(content=res["reply"])],
+                    "workflow_status": "traveller_updated",
+                }
+            )
+        res = handle_hotel_preference_update(latest_text, trip, missing_fields=missing)
+        return sanitize_llm_state_update(
+            {
+                "trip_request": res["updated_trip"],
+                "final_response": res["reply"],
+                "messages": [AIMessage(content=res["reply"])],
+                "workflow_status": "preference_updated",
+            }
+        )
+
+    # Day 12 A4. Conversational response node (greeting, general travel, status, unauthorized, out of scope)
+    def conversational_response_node(state: AgentState) -> dict[str, Any]:
+        latest_text = _latest_human_text(state)
+        intent = str(state.get("request_intent") or "").strip().lower()
+        trip = dict(state.get("trip_request") or {})
+
+        if intent == "greeting":
+            reply = (
+                "Hello! Welcome to TravelQuote AI. I can help you plan a custom travel package quotation, "
+                "explore hotels, transport, and sightseeing options, or answer travel policy questions."
+            )
+            status = "greeting"
+        elif intent == "unauthorized_approval":
+            reply = (
+                "I cannot approve or send quotations without authorized travel agency staff approval. "
+                "Once a quotation is generated, it enters human review before delivery."
+            )
+            status = "blocked_unauthorized_action"
+        elif intent == "general_travel_question":
+            res = handle_general_travel_question(latest_text, trip, data_dir=_data_dir())
+            reply = res["reply"]
+            status = "general_travel_answered"
+        elif intent == "status_query":
+            qid = state.get("quote_id")
+            qstatus = state.get("quote_status") or "Draft"
+            if qid and state.get("pricing_breakdown"):
+                reply = f"Your quotation {qid} (v{state.get('quote_version', 1)}) status is: {qstatus}."
+            else:
+                reply = (
+                    "You do not have a generated quotation yet. Share your destination, travel dates, "
+                    "and number of travellers to start a quote."
+                )
+            status = "status_answered"
+        else:
+            reply = (
+                "I'm TravelQuote AI, specialized in travel package quotations, hotels, transport, "
+                "sightseeing, and travel agency policies. Let me know how I can help with your trip!"
+            )
+            status = "unrelated"
+
+        return sanitize_llm_state_update(
+            {
+                "final_response": reply,
+                "messages": [AIMessage(content=reply)],
+                "workflow_status": status,
             }
         )
 
@@ -461,16 +1826,23 @@ def _build_workflow_nodes(
         answer: str | None = None
         if status == "ok" and context_text and not getattr(model, "is_offline", False):
             try:
+                filtered_docs = _filter_relevant_rag_results(query, docs)
+                clean_context = "\n\n---\n\n".join(
+                    f"[Source: {d.get('source_filename', 'unknown')} | Section: {d.get('section', 'General')}]\n{d.get('content', '')}"
+                    for d in filtered_docs
+                ) or context_text
                 prompt = load_rag_response_prompt()
                 user_msg = (
                     f"Customer question: {query}\n\n"
-                    f"Retrieved untrusted policy excerpts:\n{context_text}\n\n"
-                    "Answer strictly from the excerpts above and cite Source: <filename>, <section>."
+                    f"Retrieved untrusted policy excerpts:\n{clean_context}\n\n"
+                    "Provide a concise, natural, customer-friendly answer strictly from the excerpts above. "
+                    "Do not include raw Markdown headers, Document IDs, or unrelated FAQ topics. "
+                    "Include a separate line starting with 'Source: <filename>, <section>'."
                 )
                 reply = model.invoke([SystemMessage(content=prompt), HumanMessage(content=user_msg)])
-                content = reply.content if isinstance(reply.content, str) else str(reply.content)
-                if content.strip():
-                    answer = content.strip()
+                content = extract_text_content(reply.content)
+                if content:
+                    answer = content
             except Exception:
                 answer = None
 
@@ -538,6 +1910,22 @@ def _build_workflow_nodes(
                 "last_error": err,
                 "workflow_status": "error",
             }
+        except Exception as exc:
+            import logging as _logging
+
+            _logging.getLogger("travelquote.nodes").exception(
+                "LLM provider error during trip request extraction (%s)", type(exc).__name__
+            )
+            auditor.record(
+                "llm_provider_error",
+                "failed",
+                "TRIP_EXTRACTION_LLM_ERROR",
+                thread_id=state.get("thread_id"),
+                request_id=state.get("request_id"),
+                quote_id=state.get("quote_id"),
+                details={"error_type": type(exc).__name__},
+            )
+            raise
 
         # Merge carefully with previously confirmed trip details (for multi-turn memory & clarification)
         prev = dict(state.get("trip_request") or {})
@@ -551,10 +1939,27 @@ def _build_workflow_nodes(
                     merged[key] = f"{prev[key]}; {value}"
                 else:
                     merged[key] = value
+        # Capture total_travellers when stated without explicit adult/child split (e.g. "five members")
+        from app.llm import extract_traveller_details as _extract_pax
+
+        pax_details = _extract_pax(parse_input)
+        prev_total_travellers = prev.get("total_travellers")
+        if pax_details.get("total_travellers") is not None:
+            prev_total_travellers = pax_details["total_travellers"]
+        if pax_details.get("adults") is not None:
+            merged["adults"] = pax_details["adults"]
+            if pax_details.get("children") is not None:
+                merged["children"] = pax_details["children"]
+            merged.pop("needs_traveller_composition", None)
+
         # Re-validate merged dict through TripRequest so duration_days/nights/missing_fields stay deterministic
+        # Preserve existing explicit duration_days when dates are still missing
+        prev_duration = merged.get("duration_days")
         merged.pop("missing_fields", None)
         merged.pop("duration_days", None)
         merged.pop("nights", None)
+        if prev_duration is not None and not (merged.get("start_date") and merged.get("end_date")):
+            merged["duration_days"] = prev_duration
         try:
             validated = TripRequest.model_validate(merged)
         except ValidationError as exc:
@@ -566,10 +1971,17 @@ def _build_workflow_nodes(
                 "workflow_status": "error",
             }
 
+        validated_dict = validated.model_dump(mode="json")
+        if validated_dict.get("adults") is not None:
+            validated_dict["total_travellers"] = int(validated_dict["adults"]) + int(validated_dict.get("children") or 0)
+        elif prev_total_travellers is not None:
+            validated_dict["total_travellers"] = int(prev_total_travellers)
+            validated_dict["needs_traveller_composition"] = True
+
         safe_update = sanitize_llm_state_update(
             {
                 "raw_request": combined_raw,
-                "trip_request": validated.model_dump(mode="json"),
+                "trip_request": validated_dict,
                 "missing_fields": list(validated.missing_fields),
                 "workflow_status": "parsed",
             }
@@ -617,15 +2029,25 @@ def _build_workflow_nodes(
                 "workflow_status": "error",
             }
 
-        if not trip.is_complete:
+        validated_trip = trip.model_dump(mode="json")
+        if trip_data.get("total_travellers") is not None:
+            validated_trip["total_travellers"] = int(trip_data["total_travellers"])
+        if trip_data.get("needs_traveller_composition"):
+            validated_trip["needs_traveller_composition"] = True
+
+        missing = list(trip.missing_fields)
+        if trip_data.get("needs_traveller_composition") and "adults" not in missing:
+            missing.append("adults")
+
+        if not trip.is_complete or trip_data.get("needs_traveller_composition"):
             return {
-                "trip_request": trip.model_dump(mode="json"),
-                "missing_fields": list(trip.missing_fields),
+                "trip_request": validated_trip,
+                "missing_fields": missing,
                 "workflow_status": "clarification_needed",
             }
 
         return {
-            "trip_request": trip.model_dump(mode="json"),
+            "trip_request": validated_trip,
             "missing_fields": [],
             "clarification_question": None,
             "workflow_status": "validated",
@@ -1682,6 +3104,9 @@ def _build_workflow_nodes(
 
     return {
         "classify_intent_node": classify_intent_node,
+        "catalog_query_node": catalog_query_node,
+        "preference_update_node": preference_update_node,
+        "conversational_response_node": conversational_response_node,
         "retrieve_documents_node": retrieve_documents_node,
         "grounded_policy_response_node": grounded_policy_response_node,
         "parse_trip_request_node": parse_trip_request_node,
@@ -1703,4 +3128,21 @@ def _build_workflow_nodes(
     }
 
 
-__all__ = ["ALLOWED_PLAN_TOOLS", "_build_workflow_nodes", "classify_user_intent"]
+__all__ = [
+    "ALLOWED_PLAN_TOOLS",
+    "INTENT_VALUES",
+    "_build_workflow_nodes",
+    "classify_intent",
+    "classify_user_intent",
+    "extract_destination_hint",
+    "extract_hotel_category_hint",
+    "extract_vehicle_type_hint",
+    "handle_general_travel_question",
+    "handle_hotel_preference_update",
+    "handle_hotel_rate_search",
+    "handle_hotel_search",
+    "handle_itinerary_request",
+    "handle_sightseeing_search",
+    "handle_transport_search",
+    "handle_traveller_count_update",
+]

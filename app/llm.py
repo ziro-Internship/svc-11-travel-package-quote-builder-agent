@@ -42,6 +42,49 @@ _MONTH_NAMES = (
 )
 
 
+def extract_text_content(content: Any) -> str:
+    """Extract clean plain text from string, Pydantic, dict, or provider content-block lists."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, BaseModel):
+        for attr in ("message", "summary", "reply", "text", "content"):
+            val = getattr(content, attr, None)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+        return ""
+    if isinstance(content, dict):
+        for key in ("text", "message", "summary", "reply", "content"):
+            val = content.get(key)
+            if val is not None and val is not content:
+                extracted = extract_text_content(val)
+                if extracted:
+                    return extracted
+        return ""
+    if isinstance(content, list):
+        parts: list[str] = []
+        for block in content:
+            if isinstance(block, str):
+                if block.strip():
+                    parts.append(block.strip())
+            elif isinstance(block, dict):
+                if block.get("type") in (None, "text") and isinstance(block.get("text"), str):
+                    txt = block["text"].strip()
+                    if txt:
+                        parts.append(txt)
+                else:
+                    extracted = extract_text_content(block)
+                    if extracted:
+                        parts.append(extracted)
+            elif isinstance(block, BaseModel):
+                extracted = extract_text_content(block)
+                if extracted:
+                    parts.append(extracted)
+        return "\n".join(parts).strip()
+    return str(content).strip()
+
+
 def _parse_natural_date(month: str, day: str, year: str) -> str | None:
     for fmt in ("%B %d %Y", "%b %d %Y"):
         try:
@@ -59,6 +102,33 @@ _IGNORED_DEST_WORDS = frozenset(
         "day",
         "adults",
         "adult",
+        "children",
+        "child",
+        "members",
+        "member",
+        "people",
+        "persons",
+        "person",
+        "guests",
+        "guest",
+        "travellers",
+        "traveller",
+        "travelers",
+        "traveler",
+        "family",
+        "group",
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "eleven",
+        "twelve",
         "from",
         "january",
         "february",
@@ -99,7 +169,10 @@ _WORD_NUMBERS: dict[str, int] = {
     "eight": 8,
     "nine": 9,
     "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
 }
+_NUM_TOKEN = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
 
 
 def _to_int_token(token: str) -> int | None:
@@ -107,6 +180,73 @@ def _to_int_token(token: str) -> int | None:
     if low.isdigit():
         return int(low)
     return _WORD_NUMBERS.get(low)
+
+
+def extract_traveller_details(text: str) -> dict[str, int | None]:
+    """Extract explicit adults, children, and/or total_travellers from natural language.
+
+    Does NOT assume total members are all adults when composition is ambiguous.
+    """
+    clean = (text or "").strip()
+    out: dict[str, int | None] = {
+        "adults": None,
+        "children": None,
+        "total_travellers": None,
+    }
+    if not clean:
+        return out
+
+    # Explicit "all five are adults" / "all 5 of us are adults" / "5 are adults"
+    all_adults = re.search(
+        rf"\b(?:all\s+)?({_NUM_TOKEN})\s+(?:of\s+us\s+)?(?:are|is)\s+adults?\b",
+        clean,
+        re.I,
+    )
+    if all_adults:
+        val = _to_int_token(all_adults.group(1))
+        if val and val >= 1:
+            out["adults"] = val
+            out["children"] = 0
+            out["total_travellers"] = val
+            return out
+
+    # Explicit adults count: "4 adults", "change it to three adults"
+    adults_match = re.search(rf"\b({_NUM_TOKEN})\s+adults?\b", clean, re.I)
+    if adults_match:
+        val = _to_int_token(adults_match.group(1))
+        if val and val >= 1:
+            out["adults"] = val
+
+    # Explicit children count: "1 child", "two children", "no children"
+    no_children = re.search(r"\b(?:no|zero|0)\s+(?:child|children|kids?)\b", clean, re.I)
+    if no_children:
+        out["children"] = 0
+    else:
+        children_match = re.search(rf"\b({_NUM_TOKEN})\s+(?:child(?:ren)?|kids?)\b", clean, re.I)
+        if children_match:
+            val = _to_int_token(children_match.group(1))
+            if val is not None and val >= 0:
+                out["children"] = val
+
+    if out["adults"] is not None:
+        out["total_travellers"] = out["adults"] + (out["children"] or 0)
+        return out
+
+    # Unspecified adult/child composition: "5 members", "family of five", "increase traveller count to six"
+    total_patterns = (
+        rf"\b(?:family|group|party|team)\s+of\s+({_NUM_TOKEN})\b",
+        rf"\b(?:increase|change|update|make|set)\b.{{0,25}}\b(?:to|it)\s+({_NUM_TOKEN})\b(?:\s+(?:members?|people|persons?|guests?|travellers?|travelers?|pax))?",
+        rf"\b({_NUM_TOKEN})\s+(?:members?|people|persons?|guests?|travellers?|travelers?|pax)\b",
+    )
+    for pat in total_patterns:
+        m = re.search(pat, clean, re.I)
+        if m:
+            val = _to_int_token(m.group(1))
+            if val and val >= 1:
+                out["total_travellers"] = val
+                break
+
+    return out
 
 
 def _offline_extract(schema: type[SchemaT], text: str) -> SchemaT:
@@ -121,14 +261,27 @@ def _offline_extract(schema: type[SchemaT], text: str) -> SchemaT:
         )
         if dest_match:
             candidate = dest_match.group(1).strip()
-            if candidate.lower() not in _IGNORED_DEST_WORDS:
+            words = [w.lower() for w in candidate.split()]
+            if not any(w in _IGNORED_DEST_WORDS for w in words):
                 data["destination"] = candidate
         if "destination" not in data:
             trip_match = re.search(r"\b([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)\s+trip\b", text)
             if trip_match:
                 candidate = trip_match.group(1).strip()
-                if candidate.lower() not in (_IGNORED_DEST_WORDS | {"plan", "night", "nights"}):
+                words = [w.lower() for w in candidate.split()]
+                if not any(w in (_IGNORED_DEST_WORDS | {"plan", "night", "nights", "travel"}) for w in words):
                     data["destination"] = candidate
+
+        # Extract explicit requested duration (e.g. "5-day", "5 days") without inventing dates
+        dur_match = re.search(
+            r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]?days?\b",
+            text,
+            re.I,
+        )
+        if dur_match:
+            parsed_dur = _to_int_token(dur_match.group(1))
+            if parsed_dur and parsed_dur >= 1:
+                data["duration_days"] = parsed_dur
 
         dates = re.findall(r"\b(\d{4}-\d{2}-\d{2})\b", text)
         if len(dates) >= 2:
@@ -151,39 +304,53 @@ def _offline_extract(schema: type[SchemaT], text: str) -> SchemaT:
                     data["start_date"] = start_iso
                     data["end_date"] = end_iso
             else:
-                # Handle "10 Jan 2027 to 14 Jan 2027"
-                dmy_range = re.search(
-                    rf"\b(\d{{1,2}})\s+({_MONTH_NAMES})(?:\s+(\d{{4}}))?\s+(?:to|-|through|until)\s+(\d{{1,2}})\s+({_MONTH_NAMES})\s+(\d{{4}})\b",
+                # Handle same-month shorthand like "January 10 to 14, 2027"
+                same_month_range = re.search(
+                    rf"\b({_MONTH_NAMES})\s+(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:to|-|through|until)\s+(\d{{1,2}})(?:st|nd|rd|th)?\s*,?\s*(\d{{4}})\b",
                     text,
                     re.I,
                 )
-                if dmy_range:
-                    d1, m1, y1, d2, m2, y2 = dmy_range.groups()
-                    start_iso = _parse_natural_date(m1, d1, y1 or y2)
-                    end_iso = _parse_natural_date(m2, d2, y2)
+                if same_month_range:
+                    m1, d1, d2, y1 = same_month_range.groups()
+                    start_iso = _parse_natural_date(m1, d1, y1)
+                    end_iso = _parse_natural_date(m1, d2, y1)
                     if start_iso and end_iso:
                         data["start_date"] = start_iso
                         data["end_date"] = end_iso
+                else:
+                    # Handle "10 Jan 2027 to 14 Jan 2027"
+                    dmy_range = re.search(
+                        rf"\b(\d{{1,2}})\s+({_MONTH_NAMES})(?:\s+(\d{{4}}))?\s+(?:to|-|through|until)\s+(\d{{1,2}})\s+({_MONTH_NAMES})\s+(\d{{4}})\b",
+                        text,
+                        re.I,
+                    )
+                    if dmy_range:
+                        d1, m1, y1, d2, m2, y2 = dmy_range.groups()
+                        start_iso = _parse_natural_date(m1, d1, y1 or y2)
+                        end_iso = _parse_natural_date(m2, d2, y2)
+                        if start_iso and end_iso:
+                            data["start_date"] = start_iso
+                            data["end_date"] = end_iso
+                    else:
+                        # Handle same-month DMY shorthand like "10 to 14 January 2027"
+                        dmy_same = re.search(
+                            rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:to|-|through|until)\s+(\d{{1,2}})(?:st|nd|rd|th)?\s+({_MONTH_NAMES})\s*,?\s*(\d{{4}})\b",
+                            text,
+                            re.I,
+                        )
+                        if dmy_same:
+                            d1, d2, m1, y1 = dmy_same.groups()
+                            start_iso = _parse_natural_date(m1, d1, y1)
+                            end_iso = _parse_natural_date(m1, d2, y1)
+                            if start_iso and end_iso:
+                                data["start_date"] = start_iso
+                                data["end_date"] = end_iso
 
-        adults_match = re.search(
-            r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+adults?\b",
-            text,
-            re.I,
-        )
-        if adults_match:
-            parsed_adults = _to_int_token(adults_match.group(1))
-            if parsed_adults:
-                data["adults"] = parsed_adults
-
-        children_match = re.search(
-            r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+child(?:ren)?\b",
-            text,
-            re.I,
-        )
-        if children_match:
-            parsed_children = _to_int_token(children_match.group(1))
-            if parsed_children is not None:
-                data["children"] = parsed_children
+        pax = extract_traveller_details(text)
+        if pax["adults"] is not None:
+            data["adults"] = pax["adults"]
+        if pax["children"] is not None:
+            data["children"] = pax["children"]
 
         budget_match = re.search(
             r"(?:budget(?:\s+of|\s+is)?\s*|within\s*)(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d{1,2})?)",

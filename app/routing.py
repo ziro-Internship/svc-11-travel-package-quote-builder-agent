@@ -11,10 +11,16 @@ from app.state import AgentState
 
 
 def route_after_intent(state: AgentState) -> str:
-    """Route after classify_intent_node (Day 10 RAG + Memory routing)."""
+    """Route after classify_intent_node (Day 12 intent-first conditional routing)."""
     intent = str(state.get("request_intent") or "quotation").strip().lower()
     if intent in {"policy_query", "mixed"}:
         return "retrieve_documents_node"
+    if intent in {"hotel_search", "hotel_rate_search", "transport_search", "sightseeing_search", "itinerary_request"}:
+        return "catalog_query_node"
+    if intent in {"hotel_preference_update", "traveller_update"}:
+        return "preference_update_node"
+    if intent in {"greeting", "general_travel_question", "status_query", "unrelated"}:
+        return "conversational_response_node"
     return "parse_trip_request_node"
 
 

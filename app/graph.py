@@ -71,6 +71,9 @@ SYSTEM_PROMPT = load_system_prompt()
 
 RAG_WORKFLOW_NODES: tuple[str, ...] = (
     "classify_intent_node",
+    "catalog_query_node",
+    "preference_update_node",
+    "conversational_response_node",
     "retrieve_documents_node",
     "grounded_policy_response_node",
 )
@@ -132,16 +135,22 @@ def build_travel_graph(
     for node_name in (*RAG_WORKFLOW_NODES, *TRAVEL_WORKFLOW_NODES, *GUARDRAIL_WORKFLOW_NODES):
         g.add_node(node_name, nodes[node_name])
 
-    # Day 10 Entry: Intent classification & conditional RAG retrieval
+    # Day 10/12 Entry: Intent classification & conditional workflow routing
     g.add_edge(START, "classify_intent_node")
     g.add_conditional_edges(
         "classify_intent_node",
         route_after_intent,
         {
             "retrieve_documents_node": "retrieve_documents_node",
+            "catalog_query_node": "catalog_query_node",
+            "preference_update_node": "preference_update_node",
+            "conversational_response_node": "conversational_response_node",
             "parse_trip_request_node": "parse_trip_request_node",
         },
     )
+    g.add_edge("catalog_query_node", "validate_output_node")
+    g.add_edge("preference_update_node", "validate_output_node")
+    g.add_edge("conversational_response_node", "validate_output_node")
     g.add_conditional_edges(
         "retrieve_documents_node",
         route_after_retrieval,

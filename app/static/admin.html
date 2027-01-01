@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Staff Approval Panel — TravelQuote AI</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>TravelQuote AI — Staff Approval</h1>
+          <p>Authorized Travel Agency Review Portal</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a href="/" class="btn btn-outline-light">Customer Chat</a>
+        <button type="button" class="btn btn-light" id="logoutBtn" hidden>Sign Out</button>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <div class="error-banner" id="adminError" role="alert" hidden>
+        <span id="adminErrorText"></span>
+        <button type="button" class="error-dismiss" id="adminErrorDismiss" aria-label="Dismiss error">&times;</button>
+      </div>
+
+      <div class="success-banner" id="adminSuccess" role="status" hidden></div>
+
+      <!-- Authentication Gate (no secrets embedded in frontend) -->
+      <section class="admin-card admin-login-card" id="loginSection">
+        <h2 style="margin-top: 0; color: var(--teal-900);">Staff Sign In</h2>
+        <p style="font-size: 0.88rem; color: var(--text-secondary);">
+          Enter the server-configured <code>ADMIN_API_TOKEN</code> to review pending quotations,
+          approve delivery, request revisions, or authorize sandbox payment requests.
+        </p>
+
+        <form id="adminLoginForm" novalidate>
+          <div class="form-group">
+            <label for="reviewerNameInput">Reviewer Name</label>
+            <input
+              type="text"
+              id="reviewerNameInput"
+              name="reviewer_name"
+              maxlength="100"
+              placeholder="e.g., Senior Travel Consultant"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="adminTokenInput">Admin API Token</label>
+            <input
+              type="password"
+              id="adminTokenInput"
+              name="token"
+              autocomplete="off"
+              placeholder="Enter ADMIN_API_TOKEN"
+              required
+            />
+          </div>
+          <button type="submit" class="btn btn-primary" id="loginSubmitBtn" style="width: 100%;">
+            Sign In to Approval Panel
+          </button>
+        </form>
+      </section>
+
+      <!-- Authenticated Staff Workspace -->
+      <section id="workspaceSection" hidden>
+        <div class="admin-toolbar">
+          <div>
+            <h2 style="margin: 0; color: var(--teal-900);">Quotation Review Queue</h2>
+            <p style="margin: 2px 0 0; font-size: 0.85rem; color: var(--text-secondary);" id="reviewerSummary"></p>
+          </div>
+          <button type="button" class="btn btn-secondary" id="refreshBtn">Refresh Queue</button>
+        </div>
+
+        <div class="info-banner">
+          <strong>Guardrail Notice:</strong> Quotations are never delivered to customers until
+          approved here. Requesting a revision increments the quotation version and invalidates
+          previous approvals. Sandbox payment authorization requires a separate approval step.
+        </div>
+
+        <div id="quotationList"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/admin.js" defer></script>
+</body>
+</html>

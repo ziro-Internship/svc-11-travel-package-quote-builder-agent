@@ -270,6 +270,163 @@ def search_hotel_rates_data(
     }
 
 
+def list_hotels_catalog_data(
+    destination: str,
+    hotel_category: str | None = None,
+    currency: str = "INR",
+    data_dir: Path | str | None = None,
+) -> dict[str, Any]:
+    """List active hotel catalog entries for a destination without requiring travel dates.
+
+    Clearly marks results as synthetic catalog entries whose validity and room
+    availability still require travel dates and occupancy.
+    """
+    try:
+        norm_currency = validate_currency(currency)
+    except ValueError as exc:
+        return {
+            "status": "error",
+            "destination": destination,
+            "destination_id": None,
+            "destination_name": None,
+            "currency": currency,
+            "availability_notice": AVAILABILITY_NOTICE,
+            "count": 0,
+            "results": [],
+            "error": str(exc),
+            "message": str(exc),
+        }
+
+    try:
+        dest_row, dest_err = resolve_destination(destination, data_dir=data_dir)
+    except (ValueError, FileNotFoundError) as exc:
+        return {
+            "status": "error",
+            "destination": destination,
+            "destination_id": None,
+            "destination_name": None,
+            "currency": norm_currency,
+            "availability_notice": AVAILABILITY_NOTICE,
+            "count": 0,
+            "results": [],
+            "error": str(exc),
+            "message": str(exc),
+        }
+
+    if dest_err or dest_row is None:
+        return {
+            "status": "empty",
+            "destination": destination,
+            "destination_id": None,
+            "destination_name": None,
+            "currency": norm_currency,
+            "availability_notice": AVAILABILITY_NOTICE,
+            "count": 0,
+            "results": [],
+            "error": None,
+            "message": dest_err or "Destination not found.",
+        }
+
+    dest_id = dest_row["destination_id"]
+    dest_name = dest_row["destination_name"]
+
+    try:
+        rate_rows = load_dataset("hotel_rates", data_dir=data_dir)
+    except (ValueError, FileNotFoundError) as exc:
+        return {
+            "status": "error",
+            "destination": destination,
+            "destination_id": dest_id,
+            "destination_name": dest_name,
+            "currency": norm_currency,
+            "availability_notice": AVAILABILITY_NOTICE,
+            "count": 0,
+            "results": [],
+            "error": str(exc),
+            "message": str(exc),
+        }
+
+    category_filter = hotel_category.strip().lower() if hotel_category and hotel_category.strip() else None
+    matches: list[dict[str, Any]] = []
+
+    for row in rate_rows:
+        if row.get("destination_id", "").strip().lower() != dest_id.lower():
+            continue
+        try:
+            if not parse_bool(row.get("is_active", ""), "is_active"):
+                continue
+            row_currency = validate_currency(row.get("currency", ""))
+            if row_currency != norm_currency:
+                continue
+            row_category = row.get("hotel_category", "").strip()
+            if category_filter and row_category.lower() != category_filter:
+                continue
+            max_occ = parse_int(row.get("max_occupancy", ""), "max_occupancy")
+            if max_occ is None or max_occ < 1:
+                continue
+            rate_per_night = parse_decimal(row.get("rate_per_night", ""), "rate_per_night")
+            if rate_per_night is None or rate_per_night < 0:
+                continue
+            valid_from = parse_iso_date(row.get("valid_from", ""), "valid_from")
+            valid_to = parse_iso_date(row.get("valid_to", ""), "valid_to")
+            if valid_to < valid_from:
+                continue
+        except ValueError:
+            continue
+
+        matches.append(
+            {
+                "hotel_rate_id": row["hotel_rate_id"],
+                "hotel_id": row["hotel_id"],
+                "hotel_name": row["hotel_name"],
+                "destination_id": row["destination_id"],
+                "hotel_category": row_category,
+                "room_type": row["room_type"],
+                "max_occupancy": max_occ,
+                "rate_per_night": float(rate_per_night),
+                "meal_plan": row["meal_plan"],
+                "valid_from": valid_from.isoformat(),
+                "valid_to": valid_to.isoformat(),
+                "currency": row_currency,
+                "rate_source": row["rate_source"],
+                "is_active": True,
+            }
+        )
+
+    matches.sort(key=lambda item: (item["hotel_category"], item["rate_per_night"], item["hotel_rate_id"]))
+
+    if not matches:
+        reason = f"No active hotel catalog entries found for '{dest_name}' ({dest_id})"
+        if hotel_category:
+            reason += f" for category '{hotel_category.strip()}'"
+        reason += "."
+        return {
+            "status": "empty",
+            "destination": destination,
+            "destination_id": dest_id,
+            "destination_name": dest_name,
+            "currency": norm_currency,
+            "availability_notice": AVAILABILITY_NOTICE,
+            "count": 0,
+            "results": [],
+            "error": None,
+            "message": reason,
+        }
+
+    return {
+        "status": "ok",
+        "destination": destination,
+        "destination_id": dest_id,
+        "destination_name": dest_name,
+        "currency": norm_currency,
+        "availability_notice": AVAILABILITY_NOTICE,
+        "count": len(matches),
+        "results": matches,
+        "error": None,
+        "message": f"Found {len(matches)} hotel catalog option(s) for '{dest_name}'.",
+    }
+
+
 @tool
 def search_hotel_rates(
     destination: str,

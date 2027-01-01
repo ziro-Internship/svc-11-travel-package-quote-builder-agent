@@ -51,7 +51,8 @@ class AgentState(TypedDict, total=False):
     request_id: str
     raw_request: str
     recipient_id: str
-    request_intent: str  # "quotation" | "policy_query" | "mixed" | "follow_up"
+    request_intent: str  # legacy routing intent string
+    classified_intent: str  # Day 12 canonical uppercase intent name
 
     # --- RAG document retrieval (JSON-serializable, bounded per turn) ---
     retrieval_query: str | None
@@ -170,6 +171,7 @@ def create_initial_state(
         "raw_request": raw_text,
         "recipient_id": recipient_id,
         "request_intent": "quotation",
+        "classified_intent": "NEW_TRIP_REQUEST",
         "retrieval_query": None,
         "retrieved_documents": [],
         "retrieved_context": None,
