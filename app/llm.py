@@ -185,7 +185,10 @@ def _to_int_token(token: str) -> int | None:
 def extract_traveller_details(text: str) -> dict[str, int | None]:
     """Extract explicit adults, children, and/or total_travellers from natural language.
 
-    Does NOT assume total members are all adults when composition is ambiguous.
+    Splits multi-clause sentences so an earlier clause like "change the hotel to 3-star"
+    does not mask a later traveller update like "and increase travellers to six".
+    Does NOT interpret star ratings, rooms, budgets, vehicle seating capacity, or
+    days/nights as traveller counts, and does NOT assume total members are all adults.
     """
     clean = (text or "").strip()
     out: dict[str, int | None] = {
@@ -211,7 +214,7 @@ def extract_traveller_details(text: str) -> dict[str, int | None]:
             return out
 
     # Explicit adults count: "4 adults", "change it to three adults"
-    adults_match = re.search(rf"\b({_NUM_TOKEN})\s+adults?\b", clean, re.I)
+    adults_match = re.search(rf"(?<!-)\b({_NUM_TOKEN})\s+adults?\b", clean, re.I)
     if adults_match:
         val = _to_int_token(adults_match.group(1))
         if val and val >= 1:
@@ -222,7 +225,7 @@ def extract_traveller_details(text: str) -> dict[str, int | None]:
     if no_children:
         out["children"] = 0
     else:
-        children_match = re.search(rf"\b({_NUM_TOKEN})\s+(?:child(?:ren)?|kids?)\b", clean, re.I)
+        children_match = re.search(rf"(?<!-)\b({_NUM_TOKEN})\s+(?:child(?:ren)?|kids?)\b", clean, re.I)
         if children_match:
             val = _to_int_token(children_match.group(1))
             if val is not None and val >= 0:
@@ -232,19 +235,64 @@ def extract_traveller_details(text: str) -> dict[str, int | None]:
         out["total_travellers"] = out["adults"] + (out["children"] or 0)
         return out
 
-    # Unspecified adult/child composition: "5 members", "family of five", "increase traveller count to six"
-    total_patterns = (
-        rf"\b(?:family|group|party|team)\s+of\s+({_NUM_TOKEN})\b",
-        rf"\b(?:increase|change|update|make|set)\b(?![^.?\n]{{0,20}}\b(?:hotel|room|budget|price|cost|star|trip\s+duration|duration)\b).{{0,25}}\b(?:to|it)\s+({_NUM_TOKEN})(?!\s*[- ]?\s*(?:star|days?|nights?|inr|rs|km|hrs?|hours?|rooms?|k|lakhs?)\b)\b(?:\s+(?:members?|people|persons?|guests?|travellers?|travelers?|pax))?",
-        rf"\b({_NUM_TOKEN})\s+(?:members?|people|persons?|guests?|travellers?|travelers?|pax)\b",
+    # Unspecified adult/child composition: inspect each clause independently so
+    # hotel/budget/room/duration updates in one clause never interfere with another.
+    _NON_TRAVELLER_UNIT = (
+        r"(?:[- ]?star|[- ]?seater|seats?|days?|nights?|inr|rs|km|hrs?|hours?|"
+        r"rooms?|k|lakhs?|crores?|cabs?|vehicles?|hotels?|budget)\b"
     )
-    for pat in total_patterns:
-        m = re.search(pat, clean, re.I)
-        if m:
-            val = _to_int_token(m.group(1))
+    clauses = re.split(r"\b(?:and|but|also|then)\b|[;,\n]+", clean, flags=re.I)
+    for clause in clauses:
+        seg = clause.strip()
+        if not seg:
+            continue
+
+        # "family of five", "group of 4"
+        m_group = re.search(rf"\b(?:family|group|party|team)\s+of\s+({_NUM_TOKEN})\b", seg, re.I)
+        if m_group:
+            val = _to_int_token(m_group.group(1))
             if val and 1 <= val <= 100:
                 out["total_travellers"] = val
-                break
+                return out
+
+        # "5 members", "six people", "seven guests"
+        m_unit = re.search(
+            rf"(?<!-)\b({_NUM_TOKEN})\s+(?:members?|people|persons?|guests?|travellers?|travelers?|pax)\b",
+            seg,
+            re.I,
+        )
+        if m_unit:
+            val = _to_int_token(m_unit.group(1))
+            if val and 1 <= val <= 100:
+                out["total_travellers"] = val
+                return out
+
+        # "increase the traveller count to seven", "increase travellers to six"
+        m_explicit_upd = re.search(
+            rf"\b(?:increase|decrease|reduce|change|update|make|set)\b.{{0,30}}"
+            rf"\b(?:travellers?|travelers?|members?|people|persons?|guests?|pax|head\s*count|group\s*size)\b"
+            rf"[^.\n]{{0,15}}\b(?:to|is|as)\s+({_NUM_TOKEN})(?!\s*{_NON_TRAVELLER_UNIT})\b",
+            seg,
+            re.I,
+        )
+        if m_explicit_upd:
+            val = _to_int_token(m_explicit_upd.group(1))
+            if val and 1 <= val <= 100:
+                out["total_travellers"] = val
+                return out
+
+        # "make it six" / "change it to 5" — only when clause does NOT refer to hotel/room/budget/duration/cab
+        if not re.search(r"\b(?:hotel|room|rooms|budget|price|cost|star|duration|days?|nights?|seater|cab|vehicle|car|suv|sedan)\b", seg, re.I):
+            m_generic = re.search(
+                rf"\b(?:make|change|update|set)\s+(?:it|us)\s+(?:to\s+)?({_NUM_TOKEN})(?!\s*{_NON_TRAVELLER_UNIT})\b",
+                seg,
+                re.I,
+            )
+            if m_generic:
+                val = _to_int_token(m_generic.group(1))
+                if val and 1 <= val <= 100:
+                    out["total_travellers"] = val
+                    return out
 
     return out
 
@@ -439,6 +487,23 @@ def get_llm():
     return init_chat_model(model, temperature=0)
 
 
+def _has_valid_tool_calls(msg: AIMessage) -> bool:
+    """Return True when an AIMessage contains at least one structurally valid tool call."""
+    calls = getattr(msg, "tool_calls", None)
+    if not isinstance(calls, list) or not calls:
+        return False
+    for call in calls:
+        if not isinstance(call, dict):
+            return False
+        name = call.get("name")
+        args = call.get("args")
+        if not isinstance(name, str) or not name.strip():
+            return False
+        if not isinstance(args, dict):
+            return False
+    return True
+
+
 def invoke_llm_with_retry(
     llm: Any,
     messages: list[BaseMessage],
@@ -448,7 +513,8 @@ def invoke_llm_with_retry(
 ) -> AIMessage:
     """Invoke an LLM with bounded retry for transient failures only.
 
-    Validates that the response is non-empty and safe to consume. Never retries
+    Validates that the response contains usable text or at least one valid tool
+    call (tool-call-only AIMessage instances are valid). Never retries
     authentication, permission, or invalid-argument errors.
     """
     import time
@@ -468,8 +534,22 @@ def invoke_llm_with_retry(
     if response is None:
         raise ValueError("LLM returned an empty (None) response.")
     if isinstance(response, AIMessage):
+        text = extract_text_content(response.content)
+        has_valid_calls = _has_valid_tool_calls(response)
+        raw_calls = getattr(response, "tool_calls", None)
+        if raw_calls and not has_valid_calls:
+            raise ValueError("LLM returned invalid tool call payload.")
+        if not text and not has_valid_calls:
+            raise ValueError("LLM returned an empty AIMessage with no text or tool calls.")
         return response
-    content = extract_text_content(response)
-    if not content:
-        raise ValueError(f"LLM returned unexpected or empty response type: {type(response).__name__}.")
-    return AIMessage(content=content)
+    if isinstance(response, BaseModel):
+        content = extract_text_content(response)
+        if content:
+            return AIMessage(content=content)
+        raise ValueError(f"LLM returned empty structured response: {type(response).__name__}.")
+    if isinstance(response, (str, dict, list)):
+        content = extract_text_content(response)
+        if not content:
+            raise ValueError(f"LLM returned empty response of type: {type(response).__name__}.")
+        return AIMessage(content=content)
+    raise ValueError(f"LLM returned unsupported response type: {type(response).__name__}.")

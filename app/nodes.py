@@ -48,7 +48,7 @@ from app.guardrails import (
     validate_pricing_breakdown,
     validate_trip_requirements,
 )
-from app.llm import extract_text_content, get_llm
+from app.llm import extract_text_content, get_llm, invoke_llm_with_retry
 from app.prompts import (
     load_itinerary_planner_prompt,
     load_rag_response_prompt,
@@ -61,6 +61,11 @@ from app.rag.retriever import DEFAULT_MIN_SCORE, DEFAULT_TOP_K
 from app.schemas import AgentResponse, ClarificationResponse, ItineraryDay, ItineraryPlan, TripRequest
 from app.state import AgentState, DEFAULT_PRICING_RULE_ID, sanitize_llm_state_update
 from app.tool_executor import SAFE_TOOL_ALLOWLIST, extract_structured_output
+from app.tools.database_lookup import (
+    find_destination_in_text,
+    get_active_destination_names,
+    get_active_destinations,
+)
 from app.tools.document_search import search_travel_documents_data
 from app.tools.hotel_search import list_hotels_catalog_data, search_hotel_rates_data
 from app.tools.messaging import (
@@ -145,22 +150,6 @@ INTENT_VALUES: frozenset[str] = frozenset(
     }
 )
 
-_KNOWN_DESTINATIONS: tuple[str, ...] = (
-    "Munnar",
-    "Alleppey",
-    "Goa",
-    "Ooty",
-    "Jaipur",
-    "Manali",
-    "Coorg",
-    "Udaipur",
-    "Darjeeling",
-    "Kodaikanal",
-)
-_DESTINATIONS_RE = re.compile(
-    r"\b(" + "|".join(re.escape(d) for d in _KNOWN_DESTINATIONS) + r")\b",
-    re.I,
-)
 _WORD_STAR_MAP: dict[str, str] = {
     "1": "1-Star", "one": "1-Star",
     "2": "2-Star", "two": "2-Star",
@@ -246,14 +235,16 @@ def _has_existing_trip(existing_trip: dict[str, Any] | None) -> bool:
     )
 
 
-def extract_destination_hint(text: str, existing_trip: dict[str, Any] | None = None) -> str | None:
-    """Extract a destination mentioned in text, falling back to existing trip context."""
-    match = _DESTINATIONS_RE.search(text or "")
-    if match:
-        low = match.group(1).lower()
-        for dest in _KNOWN_DESTINATIONS:
-            if dest.lower() == low:
-                return dest
+def extract_destination_hint(
+    text: str,
+    existing_trip: dict[str, Any] | None = None,
+    *,
+    data_dir: Path | str | None = None,
+) -> str | None:
+    """Extract an active destination mentioned in text, falling back to existing trip context."""
+    matched_row = find_destination_in_text(text or "", data_dir=data_dir)
+    if matched_row and matched_row.get("destination_name"):
+        return matched_row["destination_name"].strip()
     if existing_trip and existing_trip.get("destination"):
         return str(existing_trip["destination"])
     return None
@@ -465,11 +456,47 @@ def handle_traveller_count_update(
     missing_fields: list[str] | None = None,
 ) -> dict[str, Any]:
     """Update traveller count/composition while preserving all existing trip fields."""
+    from app.guardrails import MAX_TRAVELLERS, validate_customer_input
     from app.llm import extract_traveller_details
 
     updated = dict(trip_request or {})
-    pax = extract_traveller_details(message)
     missing = list(missing_fields or [])
+
+    raw_errors = validate_customer_input(message)
+    if raw_errors:
+        return {
+            "reply": (
+                "I couldn't update the traveller count: "
+                + " ".join(raw_errors)
+                + " Your previous traveller details were kept unchanged."
+            ),
+            "classified_intent": "TRAVELLER_COUNT_UPDATE",
+            "updated_trip": updated,
+            "missing_fields": missing,
+        }
+
+    pax = extract_traveller_details(message)
+    if (
+        (pax["adults"] is not None and (pax["adults"] < 1 or pax["adults"] > MAX_TRAVELLERS))
+        or (pax["children"] is not None and (pax["children"] < 0 or pax["children"] > MAX_TRAVELLERS))
+        or (
+            pax["adults"] is not None
+            and (pax["adults"] + (pax["children"] or 0)) > MAX_TRAVELLERS
+        )
+        or (
+            pax["total_travellers"] is not None
+            and (pax["total_travellers"] < 1 or pax["total_travellers"] > MAX_TRAVELLERS)
+        )
+    ):
+        return {
+            "reply": (
+                f"Traveller count must be between 1 and {MAX_TRAVELLERS} (with at least 1 adult). "
+                "Your previous traveller details were kept unchanged."
+            ),
+            "classified_intent": "TRAVELLER_COUNT_UPDATE",
+            "updated_trip": updated,
+            "missing_fields": missing,
+        }
 
     if pax["adults"] is not None:
         updated["adults"] = int(pax["adults"])
@@ -1139,24 +1166,25 @@ def handle_general_travel_question(
     trip_request: dict[str, Any] | None = None,
     *,
     data_dir: Path | str | None = None,
+    llm: Any | None = None,
 ) -> dict[str, Any]:
-    """Handle GENERAL_TRAVEL_QUESTION using the approved destinations dataset."""
-    from app.tools.database_lookup import load_dataset, resolve_destination
+    """Handle GENERAL_TRAVEL_QUESTION using the approved destinations dataset and safe LLM fallback."""
+    from app.tools.database_lookup import resolve_destination
 
-    dest = extract_destination_hint(message, trip_request)
+    active_rows = get_active_destinations(data_dir=data_dir)
+    active_names = [r["destination_name"].strip() for r in active_rows if r.get("destination_name", "").strip()]
+    dest = extract_destination_hint(message, trip_request, data_dir=data_dir)
+
     if re.search(r"\bdestinations?\b", message or "", re.I) and not dest:
-        try:
-            rows = load_dataset("destinations", data_dir=data_dir)
-            names = [r["destination_name"] for r in rows if str(r.get("is_active", "")).lower() == "true"]
+        if active_names:
             return {
                 "reply": (
-                    f"We currently offer synthetic demonstration packages for: {', '.join(names)}. "
-                    "Tell me which destination interests you to explore hotels, transport, sightseeing, or a quotation."
+                    f"We currently offer verified synthetic supplier packages for: {', '.join(active_names)}. "
+                    "Tell me which destination interests you to explore hotels, transport, sightseeing, or a quotation. "
+                    "I can also provide general unverified travel guidance for other destinations."
                 ),
                 "classified_intent": "GENERAL_TRAVEL_QUESTION",
             }
-        except Exception:
-            pass
 
     if dest:
         row, err = resolve_destination(dest, data_dir=data_dir)
@@ -1170,13 +1198,44 @@ def handle_general_travel_question(
                 "classified_intent": "GENERAL_TRAVEL_QUESTION",
             }
 
+    # For unsupported destinations or open-ended travel advice, use configured live LLM via retry wrapper
+    model = llm if llm is not None else get_llm()
+    if model is not None and not getattr(model, "is_offline", False):
+        try:
+            sys_prompt = (
+                "You are TravelQuote AI, a helpful travel assistant. "
+                "The customer is asking a general travel question or about a destination outside "
+                "our approved supplier catalog. Provide helpful general travel guidance and/or a "
+                "preliminary unpriced itinerary when asked. Clearly note that recommendations are "
+                "unverified general guidance and that verified supplier rates, hotel prices, "
+                "transport prices, and booking availability are unavailable. NEVER invent prices."
+            )
+            ai_msg = invoke_llm_with_retry(
+                model,
+                [SystemMessage(content=sys_prompt), HumanMessage(content=message)],
+            )
+            text = extract_text_content(ai_msg.content)
+            if text:
+                return {
+                    "reply": text,
+                    "classified_intent": "GENERAL_TRAVEL_QUESTION",
+                    "verified_supplier_rates": False,
+                }
+        except Exception:
+            pass
+
+    catalog_text = ", ".join(active_names) if active_names else "none currently loaded"
     return {
         "reply": (
-            "I can help you explore our demonstration destinations (Munnar, Alleppey, Goa, Ooty, Jaipur, "
-            "Manali, Coorg, Udaipur, Darjeeling, Kodaikanal), check hotels, transport, sightseeing, "
-            "travel policies, or build a custom quotation."
+            "I can share general travel guidance, though verified supplier rates, hotel prices, "
+            "transport prices, and booking availability are only available for our approved catalog "
+            f"destinations ({catalog_text}).\n\n"
+            "For any other destination, any suggestions are unverified general recommendations "
+            "without priced quotations. Share your preferred duration, interests, and group size "
+            "for a preliminary unpriced plan, or pick an approved destination for a verified quotation."
         ),
         "classified_intent": "GENERAL_TRAVEL_QUESTION",
+        "verified_supplier_rates": False,
     }
 
 
@@ -1839,7 +1898,10 @@ def _build_workflow_nodes(
                     "Do not include raw Markdown headers, Document IDs, or unrelated FAQ topics. "
                     "Include a separate line starting with 'Source: <filename>, <section>'."
                 )
-                reply = model.invoke([SystemMessage(content=prompt), HumanMessage(content=user_msg)])
+                reply = invoke_llm_with_retry(
+                    model,
+                    [SystemMessage(content=prompt), HumanMessage(content=user_msg)],
+                )
                 content = extract_text_content(reply.content)
                 if content:
                     answer = content

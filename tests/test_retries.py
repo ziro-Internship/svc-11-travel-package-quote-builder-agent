@@ -151,3 +151,32 @@ def test_invoke_llm_with_retry_handles_transient_and_empty_responses():
 
     with pytest.raises(ValueError, match="empty"):
         invoke_llm_with_retry(EmptyLLM(), [HumanMessage(content="Hi")], sleep_fn=delays.append)
+
+
+def test_invoke_llm_with_retry_accepts_tool_call_only_and_rejects_empty_aimessage():
+    delays: list[float] = []
+
+    class ToolCallOnlyLLM:
+        def invoke(self, _messages):
+            return AIMessage(
+                content="",
+                tool_calls=[{"name": "lookup_record", "args": {"query": "Munnar"}, "id": "call_1"}],
+            )
+
+    msg = invoke_llm_with_retry(ToolCallOnlyLLM(), [HumanMessage(content="find Munnar")], sleep_fn=delays.append)
+    assert isinstance(msg, AIMessage)
+    assert msg.tool_calls[0]["name"] == "lookup_record"
+
+    class BlankAIMessageLLM:
+        def invoke(self, _messages):
+            return AIMessage(content="   ")
+
+    with pytest.raises(ValueError, match="empty"):
+        invoke_llm_with_retry(BlankAIMessageLLM(), [HumanMessage(content="Hi")], sleep_fn=delays.append)
+
+    class UnsupportedTypeLLM:
+        def invoke(self, _messages):
+            return 12345
+
+    with pytest.raises(ValueError, match="unsupported"):
+        invoke_llm_with_retry(UnsupportedTypeLLM(), [HumanMessage(content="Hi")], sleep_fn=delays.append)

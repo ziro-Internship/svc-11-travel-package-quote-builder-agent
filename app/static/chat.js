@@ -529,7 +529,7 @@
     if (role === "assistant") {
       renderTextMessage(doc, bubble, text, hasSources);
     } else {
-      bubble.textContent = toSafeText(text, "");
+      bubble.textContent = text === null || text === undefined ? "" : String(text);
     }
     wrap.appendChild(bubble);
 

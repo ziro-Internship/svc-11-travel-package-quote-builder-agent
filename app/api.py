@@ -37,7 +37,7 @@ import os
 import re
 import secrets
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -56,9 +56,10 @@ from app.guardrails import (
     AUDIT_LOGGER,
     MAX_MESSAGE_CHARS,
     MAX_THREAD_ID_CHARS,
+    MAX_TRIP_DAYS,
     detect_prompt_injection_signals,
 )
-from app.llm import extract_text_content
+from app.llm import extract_text_content, extract_traveller_details
 from app.nodes import (
     _filter_relevant_rag_results,
     _format_grounded_rag_answer,
@@ -74,6 +75,13 @@ from app.nodes import (
     handle_traveller_count_update,
 )
 from app.state import create_initial_state
+from app.tools.database_lookup import (
+    DEFAULT_DATA_DIR,
+    find_destination_in_text,
+    get_active_destination_names,
+    match_active_destination,
+    suggest_close_destinations,
+)
 from app.tools.document_search import search_travel_documents_data
 from app.tools.messaging import ApprovalRegistry, TRUSTED_APPROVALS, is_approval_expired
 from app.tools.pdf_generator import DEFAULT_OUTPUT_DIR
@@ -84,6 +92,7 @@ logger = logging.getLogger("travelquote.api")
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
+DATA_DIR = DEFAULT_DATA_DIR
 OUTPUT_DIR = DEFAULT_OUTPUT_DIR
 APPROVAL_REGISTRY: ApprovalRegistry = TRUSTED_APPROVALS
 
@@ -880,7 +889,8 @@ def _handle_rag_policy_response(
 
 
 _CANCEL_OR_RESET_RE = re.compile(
-    r"\b(?:cancel\s+(?:my\s+)?(?:previous|current|last|this)\s+(?:request|trip|quote|quotation|plan)|"
+    r"\b(?:cancel\s+(?:my\s+)?(?:previous|current|last|this|draft)\s+(?:request|trip|quote|quotation|plan)|"
+    r"cancel\s+(?:this|my|the)\s+draft\s+(?:quote|quotation)|"
     r"start\s+(?:a\s+)?new\s+(?:trip|quote|quotation|request|plan)|"
     r"reset\s+(?:my\s+)?(?:trip|request|conversation))\b",
     re.I,
@@ -891,23 +901,11 @@ _UNDECIDED_DATES_RE = re.compile(
     re.I,
 )
 _BUDGET_SUGGEST_RE = re.compile(
-    r"\b(?:suggest|recommend)\s+(?:somewhere|a\s+destination|a\s+place|destinations?|places?|trips?)\b.{0,30}\bbudget\b",
+    r"\b(?:suggest|recommend)\s+(?:somewhere|a\s+destination|a\s+place|a\s+trip|destinations?|places?|trips?)\b.{0,40}(?:\b(?:budget|under|within|below|inr|rs\.?)\b|₹)",
     re.I,
 )
-_SUPPORTED_DEST_NAMES: tuple[str, ...] = (
-    "Munnar",
-    "Alleppey",
-    "Goa",
-    "Ooty",
-    "Jaipur",
-    "Manali",
-    "Coorg",
-    "Udaipur",
-    "Darjeeling",
-    "Kodaikanal",
-)
 _DURATION_UPDATE_ONLY_RE = re.compile(
-    r"^\s*(?:please\s+)?(?:make|change|update|set)\s+(?:it|the\s+trip|my\s+trip)\s+(?:to\s+)?(?:a\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]?days?(?:\s+trip)?[.!]*\s*$",
+    r"^\s*(?:please\s+)?(?:make|change|update|set|extend|shorten|reduce)\s+(?:it|the\s+(?:trip|stay)|my\s+(?:trip|stay))\s+(?:to\s+|by\s+)?(?:a\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]?(days?|nights?)(?:\s+trip)?[.!]*\s*$",
     re.I,
 )
 _DEST_SWAP_RE = re.compile(
@@ -919,42 +917,188 @@ _WORD_TO_INT = {
     "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
 }
 
+# Destination-specific state fields cleared whenever destination or draft is invalidated.
+_DESTINATION_DEPENDENT_RESET: dict[str, Any] = {
+    "destination_id": None,
+    "selected_hotel": None,
+    "selected_transport": None,
+    "hotel_options": [],
+    "transport_options": [],
+    "sightseeing_options": [],
+    "itinerary": [],
+    "pricing_breakdown": None,
+    "budget_summary": None,
+    "budget_exceeded": False,
+    "budget_status": "unchecked",
+    "pdf_path": None,
+    "pending_action": None,
+    "tool_results_valid": False,
+    "approved": False,
+    "approval_verified": False,
+    "approved_by": None,
+    "approved_at": None,
+    "approved_version": None,
+    "action_id": None,
+    "plan": [],
+    "current_step": 0,
+    "completed_steps": [],
+    "quote_status": "Draft",
+    "approval_status": "pending",
+}
+
 
 def _match_supported_destination(name: str) -> str | None:
-    low = (name or "").strip().lower()
-    for dest in _SUPPORTED_DEST_NAMES:
-        if dest.lower() == low:
-            return dest
+    row = match_active_destination(name, data_dir=DATA_DIR)
+    return row["destination_name"].strip() if row and row.get("destination_name") else None
+
+
+def _extract_destination_candidate_from_text(text: str) -> str | None:
+    """Extract a requested destination phrase from common trip-planning utterances."""
+    patterns = (
+        r"\b(?:trip|tour|vacation|holiday|travel|visit|go|itinerary\s+for)\s+(?:to|in|for)\s+([A-Za-z][A-Za-z\s]{1,30}?)(?:\s+(?:for|with|under|from|in|on|during|starting)\b|[.,?!]|$)",
+        r"\b(?:plan|suggest|give\s+me)\s+(?:a\s+|an\s+|my\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]?days?\s+([A-Za-z][A-Za-z\s]{1,25}?)\s+(?:trip|tour|itinerary|vacation)\b",
+        r"\b(?:plan|suggest)\s+(?:a\s+|an\s+|my\s+)?([A-Za-z][A-Za-z\s]{1,25}?)\s+(?:trip|tour|itinerary|vacation|holiday)\b",
+    )
+    ignore = {"a", "the", "my", "our", "family", "honeymoon", "weekend", "new", "budget", "this"}
+    for pat in patterns:
+        m = re.search(pat, text or "", re.I)
+        if m:
+            candidate = m.group(1).strip()
+            if candidate and candidate.lower() not in ignore:
+                return candidate
     return None
 
 
-def _suggest_destination_typo(text: str) -> str | None:
-    import difflib
+def _suggest_destination_typo(text: str) -> list[str]:
+    """Return close spelling matches from the dynamic active destination catalog."""
+    if find_destination_in_text(text, data_dir=DATA_DIR) is not None:
+        return []
+    candidate = _extract_destination_candidate_from_text(text)
+    if not candidate:
+        return []
+    return suggest_close_destinations(candidate, data_dir=DATA_DIR, cutoff=0.72, max_matches=3)
 
-    m = re.search(r"\b(?:trip|tour|travel|visit|go)\s+(?:to|in)\s+([A-Za-z]{4,20})\b", text or "", re.I)
+
+def _parse_duration_update(message: str, current_days: int | None) -> tuple[int | None, str | None]:
+    """Parse absolute or relative duration updates and validate against MAX_TRIP_DAYS.
+
+    Returns ``(new_duration_days, error_message)``.
+    """
+    m = _DURATION_UPDATE_ONLY_RE.match(message or "")
     if not m:
-        return None
-    candidate = m.group(1).strip()
-    if _match_supported_destination(candidate):
-        return None
-    matches = difflib.get_close_matches(candidate.title(), _SUPPORTED_DEST_NAMES, n=1, cutoff=0.72)
-    return matches[0] if matches else None
+        return None, None
+    raw_n = m.group(1).lower()
+    unit = m.group(2).lower()
+    amount = int(raw_n) if raw_n.isdigit() else _WORD_TO_INT.get(raw_n)
+    if amount is None or amount < 1:
+        return None, "Trip duration must be at least 1 day."
+
+    is_nights = unit.startswith("night")
+    low_msg = (message or "").lower()
+    if "by " in low_msg and re.search(r"\b(?:extend|increase)\b", low_msg):
+        base = int(current_days) if current_days else 0
+        if base < 1:
+            return None, "Please share your current trip length before extending it by a number of days."
+        new_days = base + amount
+    elif "by " in low_msg and re.search(r"\b(?:reduce|shorten|decrease)\b", low_msg):
+        base = int(current_days) if current_days else 0
+        if base < 1:
+            return None, "Please share your current trip length before reducing it by a number of days."
+        new_days = base - amount
+    else:
+        new_days = (amount + 1) if is_nights else amount
+
+    if new_days < 1 or new_days > MAX_TRIP_DAYS:
+        return None, f"Trip duration must be between 1 and {MAX_TRIP_DAYS} days."
+    return new_days, None
+
+
+def _invalidate_pending_approvals_for_thread(thread_id: str, reason: str) -> tuple[bool, bool]:
+    """Invalidate unapproved draft approvals for ``thread_id`` while preserving approved history.
+
+    Returns ``(had_pending_invalidated, has_preserved_approved_or_sent)``.
+    """
+    had_pending = False
+    has_preserved = False
+    for rec in list(_QUOTATION_INDEX.values()):
+        if rec.get("thread_id") != thread_id:
+            continue
+        qid = str(rec.get("quote_id") or "")
+        delivery = str(rec.get("delivery_status") or "not_sent").lower()
+        approval = APPROVAL_REGISTRY.get(qid) if qid else None
+        is_hist_approved = bool(
+            delivery in {"sent", "duplicate_prevented"}
+            or (
+                approval is not None
+                and not approval.invalidated
+                and approval.status.strip().lower() == "approved"
+            )
+            or rec.get("is_approved")
+        )
+        if is_hist_approved:
+            has_preserved = True
+            continue
+        if rec.get("approval_status") == "pending" or rec.get("quote_status") in {"Draft", "Pending Approval"}:
+            rec["approval_status"] = "invalidated"
+            rec["quote_status"] = "Cancelled"
+            rec["is_approved"] = False
+            had_pending = True
+            if qid and approval is not None and not approval.invalidated:
+                APPROVAL_REGISTRY.invalidate(qid, reason=reason)
+    return had_pending, has_preserved
 
 
 def _handle_cancel_or_reset(thread_id: str) -> dict[str, Any]:
-    """Reset the active travel workflow for this thread without touching approved records."""
+    """Perform a genuine draft workflow reset while preserving approved/delivered audit history."""
     _ACTIVE_TRAVEL_THREADS.discard(thread_id)
+    _had_pending, has_preserved = _invalidate_pending_approvals_for_thread(
+        thread_id,
+        reason="Draft workflow cancelled/reset by customer.",
+    )
+
+    config = {"configurable": {"thread_id": thread_id}}
+    try:
+        snapshot = travel_graph.get_state(config)
+        if getattr(snapshot, "values", None):
+            reset_state = create_initial_state(None)
+            reset_state.pop("messages", None)
+            reset_state["thread_id"] = thread_id
+            reset_state["workflow_status"] = "reset"
+            travel_graph.update_state(config, reset_state)
+    except Exception:
+        logger.exception("Failed to reset travel_graph checkpoint for thread=%s", thread_id)
+
+    AUDIT_LOGGER.record(
+        "workflow_reset",
+        "recorded",
+        "DRAFT_CANCELLED_OR_RESET",
+        thread_id=thread_id,
+        details={"preserved_approved_history": has_preserved},
+    )
+
+    reply = (
+        "Your previous draft request has been cleared and no draft quotation remains active."
+    )
+    if has_preserved:
+        reply += (
+            " Note: Any previously approved or delivered quotation remains preserved in the agency "
+            "audit history and was not cancelled."
+        )
+    else:
+        reply += " No quotation was approved or sent."
+    reply += (
+        " Whenever you're ready, share your new destination, travel dates, and number of adults "
+        "and children to start a fresh trip plan."
+    )
     return {
         "status": "ok",
         "response_type": "general_answer",
-        "reply": (
-            "Your previous draft request has been cleared and no quotation was approved or sent. "
-            "Whenever you're ready, share your new destination, travel dates, and number of adults and children "
-            "to start a fresh trip plan."
-        ),
+        "reply": reply,
         "pending_action": None,
         "workflow_status": "reset",
         "classified_intent": "NEW_TRIP_REQUEST",
+        "known_details": {},
+        "missing_fields": [],
     }
 
 
@@ -1165,50 +1309,86 @@ def chat(body: ChatIn, request: Request):
                         path=request.url.path,
                     )
 
-                dur_match = _DURATION_UPDATE_ONLY_RE.match(body.message)
-                if dur_match:
-                    raw_n = dur_match.group(1).lower()
-                    new_days = int(raw_n) if raw_n.isdigit() else _WORD_TO_INT.get(raw_n)
-                    if new_days and 1 <= new_days <= 60:
-                        updated_trip = dict(trip_snapshot or {})
-                        updated_trip["duration_days"] = new_days
-                        updated_trip["nights"] = max(0, new_days - 1)
-                        travel_graph.update_state(config, {"trip_request": updated_trip})
-                        return _safe_json_response(
-                            {
-                                "status": "ok",
-                                "response_type": "clarification",
-                                "reply": (
-                                    f"Got it — I've updated the trip duration to {new_days} day(s) "
-                                    f"({max(0, new_days - 1)} night(s)) while preserving your other saved details."
-                                ),
-                                "pending_action": None,
-                                "workflow_status": "clarification_needed",
-                                "missing_fields": missing_fields,
-                                "known_details": _known_details_from_trip(updated_trip),
-                            },
-                            path=request.url.path,
-                        )
+                new_days, dur_err = _parse_duration_update(
+                    body.message,
+                    (trip_snapshot or {}).get("duration_days"),
+                )
+                if dur_err is not None:
+                    return _safe_json_response(
+                        {
+                            "status": "ok",
+                            "response_type": "clarification",
+                            "reply": dur_err,
+                            "pending_action": None,
+                            "workflow_status": "clarification_needed",
+                            "missing_fields": missing_fields,
+                            "known_details": known_details,
+                        },
+                        path=request.url.path,
+                    )
+                if new_days is not None:
+                    updated_trip = dict(trip_snapshot or {})
+                    updated_trip["duration_days"] = new_days
+                    updated_trip["nights"] = max(0, new_days - 1)
+                    date_note = ""
+                    if updated_trip.get("start_date"):
+                        try:
+                            start_d = date.fromisoformat(str(updated_trip["start_date"]))
+                            new_end_d = start_d + timedelta(days=new_days - 1)
+                            updated_trip["end_date"] = new_end_d.isoformat()
+                            date_note = f" Updated end date to {new_end_d.isoformat()} to keep dates consistent."
+                        except ValueError:
+                            pass
+                    update_payload = {
+                        **_DESTINATION_DEPENDENT_RESET,
+                        "trip_request": updated_trip,
+                    }
+                    travel_graph.update_state(config, update_payload)
+                    return _safe_json_response(
+                        {
+                            "status": "ok",
+                            "response_type": "clarification",
+                            "reply": (
+                                f"Got it — I've updated the trip duration to {new_days} day(s) "
+                                f"({max(0, new_days - 1)} night(s)) while preserving your other saved details.{date_note}"
+                            ),
+                            "pending_action": None,
+                            "workflow_status": "clarification_needed",
+                            "missing_fields": missing_fields,
+                            "known_details": _known_details_from_trip(updated_trip),
+                        },
+                        path=request.url.path,
+                    )
 
                 swap_match = _DEST_SWAP_RE.search(body.message)
                 if swap_match:
-                    new_dest = _match_supported_destination(swap_match.group(1))
+                    raw_dest = swap_match.group(1).strip()
+                    new_dest = _match_supported_destination(raw_dest)
                     if new_dest:
                         updated_trip = dict(trip_snapshot or {})
                         old_dest = updated_trip.get("destination") or "your previous destination"
                         updated_trip["destination"] = new_dest
                         updated_missing = [f for f in missing_fields if f != "destination"]
-                        travel_graph.update_state(
-                            config,
-                            {"trip_request": updated_trip, "missing_fields": updated_missing},
+                        _invalidate_pending_approvals_for_thread(
+                            body.thread_id,
+                            reason=f"Destination changed from {old_dest} to {new_dest}.",
                         )
+                        update_payload = {
+                            **_DESTINATION_DEPENDENT_RESET,
+                            "trip_request": updated_trip,
+                            "missing_fields": updated_missing,
+                        }
+                        if values.get("quote_id") and values.get("pricing_breakdown"):
+                            update_payload["quote_version"] = int(values.get("quote_version") or 1) + 1
+                        travel_graph.update_state(config, update_payload)
                         return _safe_json_response(
                             {
                                 "status": "ok",
                                 "response_type": "clarification",
                                 "reply": (
                                     f"Updated your destination from {old_dest} to {new_dest}. "
-                                    "All your other trip details (travellers, dates, budget, and preferences) are preserved."
+                                    "Your compatible trip details (travellers, dates, budget, and preferences) are preserved, "
+                                    "and any previous destination-specific hotel, transport, itinerary, pricing, and draft approvals have been cleared."
                                 ),
                                 "pending_action": None,
                                 "workflow_status": "clarification_needed",
@@ -1217,6 +1397,41 @@ def chat(body: ChatIn, request: Request):
                             },
                             path=request.url.path,
                         )
+                    close = suggest_close_destinations(raw_dest, data_dir=DATA_DIR)
+                    if close:
+                        return _safe_json_response(
+                            {
+                                "status": "ok",
+                                "response_type": "clarification",
+                                "reply": (
+                                    f"I couldn't find '{raw_dest}' in our active catalog. "
+                                    f"Did you mean {', '.join(close)}? Please confirm before I update your destination."
+                                ),
+                                "pending_action": None,
+                                "workflow_status": "clarification_needed",
+                                "missing_fields": missing_fields,
+                                "known_details": known_details,
+                            },
+                            path=request.url.path,
+                        )
+                    active_names = get_active_destination_names(data_dir=DATA_DIR)
+                    return _safe_json_response(
+                        {
+                            "status": "ok",
+                            "response_type": "general_answer",
+                            "reply": (
+                                f"Verified supplier rates are not available for '{raw_dest}' in our approved catalog "
+                                f"({', '.join(active_names) if active_names else 'no active destinations loaded'}). "
+                                "I kept your current draft unchanged. I can provide general unverified travel information "
+                                f"for {raw_dest}, or you can switch to an approved destination for a verified quotation."
+                            ),
+                            "pending_action": None,
+                            "workflow_status": "clarification_needed",
+                            "missing_fields": missing_fields,
+                            "known_details": known_details,
+                        },
+                        path=request.url.path,
+                    )
 
                 if intent == "policy_query":
                     return _safe_json_response(
@@ -1344,6 +1559,9 @@ def chat(body: ChatIn, request: Request):
                 return _safe_json_response(_format_travel_response(out, thread_id=body.thread_id), path=request.url.path)
 
             if "human_approval_node" in next_nodes:
+                if _CANCEL_OR_RESET_RE.search(body.message):
+                    return _safe_json_response(_handle_cancel_or_reset(body.thread_id), path=request.url.path)
+
                 approval_extra = {
                     "pending_action": values.get("pending_action"),
                     "quote_id": values.get("quote_id"),
@@ -1454,38 +1672,109 @@ def chat(body: ChatIn, request: Request):
         return _safe_json_response(_handle_cancel_or_reset(body.thread_id), path=request.url.path)
 
     if _BUDGET_SUGGEST_RE.search(body.message):
+        active_names = get_active_destination_names(data_dir=DATA_DIR)
+        catalog_text = ", ".join(active_names) if active_names else "no active destinations loaded"
+        pax = extract_traveller_details(body.message)
+        budget_match = re.search(
+            r"(?:budget(?:\s+of|\s+is)?|under|within|below)\s*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d{1,2})?)",
+            body.message,
+            re.I,
+        )
+        known: dict[str, Any] = {}
+        missing: list[str] = []
+        if budget_match:
+            known["budget"] = budget_match.group(1).replace(",", "")
+            known["currency"] = "INR"
+        else:
+            missing.append("total budget (INR)")
+        if pax.get("adults") is not None:
+            known["adults"] = pax["adults"]
+            if pax.get("children") is not None:
+                known["children"] = pax["children"]
+        elif pax.get("total_travellers") is not None:
+            known["total_travellers"] = pax["total_travellers"]
+            missing.append("adult vs. child count")
+        else:
+            missing.append("number of adults and children")
+        missing.append("travel dates")
+        missing.append("destination preference (hills, beaches, heritage, or backwaters)")
+
+        saved_parts = []
+        if known.get("budget"):
+            saved_parts.append(f"budget of INR {known['budget']}")
+        if known.get("adults"):
+            saved_parts.append(f"{known['adults']} adult(s)")
+        elif known.get("total_travellers"):
+            saved_parts.append(f"{known['total_travellers']} member(s)")
+        saved_note = (
+            f"I've noted your {', '.join(saved_parts)}. "
+            if saved_parts
+            else ""
+        )
         return _safe_json_response(
             {
                 "status": "ok",
                 "response_type": "general_answer",
                 "reply": (
-                    "I'd be happy to suggest destinations from our catalog: "
-                    f"{', '.join(_SUPPORTED_DEST_NAMES)}. "
-                    "To check which package fits your budget, please share your total budget (INR), "
-                    "travel dates, and number of adults and children (plus whether you prefer hills, beaches, or heritage)."
+                    f"{saved_note}Our approved synthetic catalog destinations are: {catalog_text}. "
+                    "I cannot confirm which destination fits your budget without verified rate calculations "
+                    "using confirmed dates and traveller counts.\n\n"
+                    f"To run a deterministic budget check, please share: {', '.join(missing)}."
                 ),
                 "pending_action": None,
                 "workflow_status": "general_travel_answered",
                 "classified_intent": "GENERAL_TRAVEL_QUESTION",
+                "known_details": known,
+                "missing_fields": missing,
             },
             path=request.url.path,
         )
 
-    typo_suggestion = _suggest_destination_typo(body.message)
-    if typo_suggestion and not _TRAVEL_KEYWORDS_RE.search(re.sub(r"\btrip\b", "", body.message, flags=re.I)):
+    typo_suggestions = _suggest_destination_typo(body.message)
+    if typo_suggestions and not _TRAVEL_KEYWORDS_RE.search(re.sub(r"\btrip\b", "", body.message, flags=re.I)):
+        active_names = get_active_destination_names(data_dir=DATA_DIR)
+        catalog_text = ", ".join(active_names) if active_names else "none currently loaded"
+        suggestion_text = (
+            f"Did you mean {typo_suggestions[0]}?"
+            if len(typo_suggestions) == 1
+            else f"Did you mean one of: {', '.join(typo_suggestions)}?"
+        )
         return _safe_json_response(
             {
                 "status": "ok",
                 "response_type": "clarification",
                 "reply": (
                     f"I couldn't find that exact destination in our catalog. "
-                    f"Did you mean {typo_suggestion}? Our supported destinations are: "
-                    f"{', '.join(_SUPPORTED_DEST_NAMES)}."
+                    f"{suggestion_text} Our approved destinations are: {catalog_text}."
                 ),
                 "pending_action": None,
                 "workflow_status": "clarification_needed",
                 "missing_fields": ["destination"],
                 "known_details": {},
+            },
+            path=request.url.path,
+        )
+
+    # Unsupported destination outside the approved catalog: provide unverified general guidance
+    candidate_dest = _extract_destination_candidate_from_text(body.message)
+    if (
+        candidate_dest
+        and not typo_suggestions
+        and find_destination_in_text(body.message, data_dir=DATA_DIR) is None
+        and not match_active_destination(candidate_dest, data_dir=DATA_DIR)
+        and re.search(r"\b(?:plan|suggest|give\s+me|trip|tour|vacation|holiday|itinerary)\b", body.message, re.I)
+        and not re.search(r"\b(?:policy|cancel|refund|check[- ]?in|quote\s+status)\b", body.message, re.I)
+    ):
+        gen = handle_general_travel_question(body.message, None, data_dir=DATA_DIR)
+        return _safe_json_response(
+            {
+                "status": "ok",
+                "response_type": "general_answer",
+                "reply": extract_text_content(gen["reply"]),
+                "pending_action": None,
+                "workflow_status": "general_travel_answered",
+                "classified_intent": "GENERAL_TRAVEL_QUESTION",
+                "verified_supplier_rates": False,
             },
             path=request.url.path,
         )

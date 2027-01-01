@@ -222,3 +222,241 @@ def test_natural_language_edge_cases_conversation_flow(env):
     )
     assert r_cancel.status_code == 200
     assert r_cancel.json()["workflow_status"] == "reset"
+
+
+def test_dynamic_destination_catalog_excludes_inactive_and_reflects_updates(tmp_path: Path):
+    from app.tools.database_lookup import (
+        find_destination_in_text,
+        get_active_destination_names,
+        match_active_destination,
+    )
+
+    # Missing CSV degrades gracefully to empty list
+    assert get_active_destination_names(data_dir=tmp_path) == []
+
+    seed_synthetic_dataset(tmp_path)
+    dest_file = tmp_path / "destinations.csv"
+    lines = dest_file.read_text(encoding="utf-8").strip().splitlines()
+    # Add an active multi-word destination and an inactive destination
+    lines.append('DST099,Port Blair,Andaman,India,Beach,4,Nov-Mar,"Island beaches.",True')
+    lines.append('DST100,OldTown,Nowhere,India,Heritage,2,Oct-Mar,"Inactive entry.",False')
+    dest_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    names = get_active_destination_names(data_dir=tmp_path)
+    assert "Port Blair" in names
+    assert "OldTown" not in names
+    assert match_active_destination("port blair", data_dir=tmp_path) is not None
+    assert match_active_destination("OldTown", data_dir=tmp_path) is None
+    assert find_destination_in_text("Plan a trip to port blair next month", data_dir=tmp_path)["destination_name"] == "Port Blair"
+
+
+def test_unsupported_destination_returns_unverified_guidance_without_error(env):
+    client = env["client"]
+    tid = env["thread_id"]
+    headers = env["headers"]
+
+    for msg in (
+        "Plan a Dubai trip.",
+        "Give me a five-day Singapore itinerary.",
+        "Plan a trip to Paris.",
+    ):
+        resp = client.post("/chat", json={"thread_id": tid, "message": msg}, headers=headers)
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["workflow_status"] == "general_travel_answered"
+        assert body.get("verified_supplier_rates") is False
+        assert "unverified" in body["reply"].lower() or "unavailable" in body["reply"].lower()
+
+
+def test_genuine_reset_clears_checkpoint_and_invalidates_pending_draft(env):
+    client = env["client"]
+    tid = env["thread_id"]
+    headers = env["headers"]
+
+    # Create a draft trip in clarification state
+    r1 = client.post(
+        "/chat",
+        json={"thread_id": tid, "message": "Plan a 5-day Munnar trip for 4 adults with a budget of 30000."},
+        headers=headers,
+    )
+    assert r1.status_code == 200
+    assert r1.json()["workflow_status"] == "clarification_needed"
+
+    # Reset the conversation
+    r_reset = client.post(
+        "/chat",
+        json={"thread_id": tid, "message": "Start a new trip."},
+        headers=headers,
+    )
+    assert r_reset.status_code == 200
+    assert r_reset.json()["workflow_status"] == "reset"
+    assert tid not in api._ACTIVE_TRAVEL_THREADS
+
+    # Checkpoint state must no longer contain old destination/adults/budget
+    snap = api.travel_graph.get_state({"configurable": {"thread_id": tid}})
+    vals = getattr(snap, "values", None) or {}
+    assert vals.get("trip_request") == {}
+    assert vals.get("selected_hotel") is None
+    assert vals.get("pricing_breakdown") is None
+    assert vals.get("pending_action") is None
+
+
+def test_destination_swap_invalidates_stale_destination_state(env):
+    client = env["client"]
+    tid = env["thread_id"]
+    headers = env["headers"]
+
+    r1 = client.post(
+        "/chat",
+        json={"thread_id": tid, "message": "Plan a 5-day Munnar trip for 4 adults with a budget of 30000."},
+        headers=headers,
+    )
+    assert r1.status_code == 200
+
+    # Inject stale destination-specific state into checkpoint
+    cfg = {"configurable": {"thread_id": tid}}
+    api.travel_graph.update_state(
+        cfg,
+        {
+            "selected_hotel": {"hotel_name": "Old Munnar Resort", "destination_id": "DST001"},
+            "selected_transport": {"vehicle_type": "SUV", "destination_id": "DST001"},
+            "pricing_breakdown": {"total_price": "25000.00", "currency": "INR"},
+            "pdf_path": "outputs/old_munnar.pdf",
+        },
+    )
+
+    r_swap = client.post(
+        "/chat",
+        json={"thread_id": tid, "message": "Actually, I want Goa instead of Munnar."},
+        headers=headers,
+    )
+    assert r_swap.status_code == 200
+    known = r_swap.json()["known_details"]
+    assert known["destination"] == "Goa"
+    assert known["adults"] == 4
+    assert known["duration_days"] == 5
+
+    snap = api.travel_graph.get_state(cfg)
+    vals = getattr(snap, "values", None) or {}
+    assert vals.get("selected_hotel") is None
+    assert vals.get("selected_transport") is None
+    assert vals.get("pricing_breakdown") is None
+    assert vals.get("pdf_path") is None
+
+
+def test_duration_updates_keep_dates_consistent_and_validate_limits(env):
+    client = env["client"]
+    tid = env["thread_id"]
+    headers = env["headers"]
+
+    r1 = client.post(
+        "/chat",
+        json={"thread_id": tid, "message": "Plan a 5-day Munnar trip for 4 adults."},
+        headers=headers,
+    )
+    assert r1.status_code == 200
+
+    cfg = {"configurable": {"thread_id": tid}}
+    snap_vals = getattr(api.travel_graph.get_state(cfg), "values", None) or {}
+    trip = dict(snap_vals.get("trip_request") or {})
+    trip["start_date"] = "2027-06-10"
+    trip["end_date"] = "2027-06-14"
+    trip["duration_days"] = 5
+    trip["nights"] = 4
+    api.travel_graph.update_state(cfg, {"trip_request": trip})
+
+    # Extend to 7 days -> end_date becomes 2027-06-16
+    r_ext = client.post(
+        "/chat",
+        json={"thread_id": tid, "message": "Extend my trip to seven days."},
+        headers=headers,
+    )
+    assert r_ext.status_code == 200
+    known = r_ext.json()["known_details"]
+    assert known["duration_days"] == 7
+    assert known["nights"] == 6
+    assert known["end_date"] == "2027-06-16"
+
+    # Change to 5 nights -> 6 days, end_date becomes 2027-06-15
+    r_nights = client.post(
+        "/chat",
+        json={"thread_id": tid, "message": "Change it to five nights."},
+        headers=headers,
+    )
+    assert r_nights.status_code == 200
+    known = r_nights.json()["known_details"]
+    assert known["duration_days"] == 6
+    assert known["nights"] == 5
+    assert known["end_date"] == "2027-06-15"
+
+    # Reduce by 2 days -> 4 days, end_date becomes 2027-06-13
+    r_red = client.post(
+        "/chat",
+        json={"thread_id": tid, "message": "Reduce my stay by two days."},
+        headers=headers,
+    )
+    assert r_red.status_code == 200
+    known = r_red.json()["known_details"]
+    assert known["duration_days"] == 4
+    assert known["nights"] == 3
+    assert known["end_date"] == "2027-06-13"
+
+
+def test_traveller_extraction_multi_clause_and_non_traveller_exclusions():
+    assert extract_traveller_details("Book two rooms.")["total_travellers"] is None
+    assert extract_traveller_details("I need a six-seater cab.")["total_travellers"] is None
+    assert extract_traveller_details("Increase the traveller count to seven.")["total_travellers"] == 7
+    assert extract_traveller_details("A family of five.")["total_travellers"] == 5
+    assert extract_traveller_details("All five are adults.") == {
+        "adults": 5,
+        "children": 0,
+        "total_travellers": 5,
+    }
+    assert extract_traveller_details("Four adults and two children for five days.") == {
+        "adults": 4,
+        "children": 2,
+        "total_travellers": 6,
+    }
+    assert extract_traveller_details(
+        "Change the hotel to 3-star and increase travellers to six."
+    )["total_travellers"] == 6
+
+
+def test_budget_recommendation_preserves_budget_and_travellers(env):
+    client = env["client"]
+    tid = env["thread_id"]
+    headers = env["headers"]
+
+    resp = client.post(
+        "/chat",
+        json={"thread_id": tid, "message": "Suggest a trip under ₹30,000 for four members."},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["known_details"]["budget"] == "30000"
+    assert body["known_details"]["total_travellers"] == 4
+    assert "without verified rate calculations" in body["reply"].lower()
+
+
+def test_date_normalization_accepts_datetime_aware_and_leap_year():
+    from datetime import datetime, timezone
+
+    future_naive = datetime(2028, 2, 29, 14, 30)
+    future_aware = datetime(2028, 3, 2, 9, 0, tzinfo=timezone.utc)
+    errs = validate_trip_requirements(
+        {
+            "adults": 2,
+            "start_date": future_naive,
+            "end_date": future_aware,
+        },
+        reject_past_dates=True,
+    )
+    assert errs == []
+
+    # Same-day trip is valid
+    errs_same = validate_trip_requirements(
+        {"adults": 2, "start_date": "2028-02-29T08:00:00Z", "end_date": "2028-02-29"},
+        reject_past_dates=True,
+    )
+    assert errs_same == []

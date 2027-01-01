@@ -51,6 +51,7 @@ class TravelDocumentRetriever:
         self._index: Any | None = None
         self._chunks: list[dict[str, Any]] | None = None
         self._meta: dict[str, Any] | None = None
+        self._load_lock = threading.Lock()
 
     def _get_provider(self) -> EmbeddingProvider:
         if self._embedding_provider is None:
@@ -61,42 +62,46 @@ class TravelDocumentRetriever:
         if self._index is not None and self._chunks is not None and self._meta is not None:
             return self._index, self._chunks, self._meta
 
-        index_path = self.vector_store_dir / "index.faiss"
-        chunks_path = self.vector_store_dir / "chunks.json"
-        meta_path = self.vector_store_dir / "metadata.json"
+        with self._load_lock:
+            if self._index is not None and self._chunks is not None and self._meta is not None:
+                return self._index, self._chunks, self._meta
 
-        if not (index_path.is_file() and chunks_path.is_file() and meta_path.is_file()):
-            if self.auto_ingest and DEFAULT_KNOWLEDGE_BASE_DIR.is_dir():
-                with _AUTO_INGEST_LOCK:
-                    if not (index_path.is_file() and chunks_path.is_file() and meta_path.is_file()):
-                        report = ingest_documents(
-                            knowledge_base_dir=DEFAULT_KNOWLEDGE_BASE_DIR,
-                            vector_store_dir=self.vector_store_dir,
-                            embedding_provider=self._get_provider(),
-                        )
-                        if report.get("status") != "ok":
-                            raise FileNotFoundError(
-                                "RAG vector index could not be built from knowledge_base."
+            index_path = self.vector_store_dir / "index.faiss"
+            chunks_path = self.vector_store_dir / "chunks.json"
+            meta_path = self.vector_store_dir / "metadata.json"
+
+            if not (index_path.is_file() and chunks_path.is_file() and meta_path.is_file()):
+                if self.auto_ingest and DEFAULT_KNOWLEDGE_BASE_DIR.is_dir():
+                    with _AUTO_INGEST_LOCK:
+                        if not (index_path.is_file() and chunks_path.is_file() and meta_path.is_file()):
+                            report = ingest_documents(
+                                knowledge_base_dir=DEFAULT_KNOWLEDGE_BASE_DIR,
+                                vector_store_dir=self.vector_store_dir,
+                                embedding_provider=self._get_provider(),
                             )
-            else:
-                raise FileNotFoundError("RAG vector index is missing or incomplete. Run document ingestion first.")
+                            if report.get("status") != "ok":
+                                raise FileNotFoundError(
+                                    "RAG vector index could not be built from knowledge_base."
+                                )
+                else:
+                    raise FileNotFoundError("RAG vector index is missing or incomplete. Run document ingestion first.")
 
-        # Inner product index loaded safely from raw numeric vectors (no pickle).
-        index = faiss.read_index(str(index_path))
-        chunks = json.loads(chunks_path.read_text(encoding="utf-8"))
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            # Inner product index loaded safely from raw numeric vectors (no pickle).
+            index = faiss.read_index(str(index_path))
+            chunks = json.loads(chunks_path.read_text(encoding="utf-8"))
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
 
-        if not isinstance(chunks, list) or not isinstance(meta, dict):
-            raise ValueError("RAG vector index metadata is corrupted or invalid.")
-        if int(index.ntotal) != len(chunks):
-            raise ValueError(
-                f"RAG vector index is out of sync (vectors={index.ntotal}, chunks={len(chunks)})."
-            )
+            if not isinstance(chunks, list) or not isinstance(meta, dict):
+                raise ValueError("RAG vector index metadata is corrupted or invalid.")
+            if int(index.ntotal) != len(chunks):
+                raise ValueError(
+                    f"RAG vector index is out of sync (vectors={index.ntotal}, chunks={len(chunks)})."
+                )
 
-        self._index = index
-        self._chunks = chunks
-        self._meta = meta
-        return index, chunks, meta
+            self._index = index
+            self._chunks = chunks
+            self._meta = meta
+            return index, chunks, meta
 
     def retrieve(
         self,

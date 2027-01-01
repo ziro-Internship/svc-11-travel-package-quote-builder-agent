@@ -24,7 +24,7 @@ import threading
 import uuid
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
@@ -317,6 +317,30 @@ def validate_customer_input(
     return errors
 
 
+def _normalize_to_date(value: Any) -> date:
+    """Normalize a date, datetime (naive or tz-aware), or ISO string into a Python date."""
+    if isinstance(value, datetime):
+        if value.tzinfo is not None:
+            return value.astimezone(timezone.utc).date()
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            raise ValueError("Date string cannot be empty.")
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        try:
+            return date.fromisoformat(text)
+        except ValueError:
+            dt = datetime.fromisoformat(text)
+            if dt.tzinfo is not None:
+                return dt.astimezone(timezone.utc).date()
+            return dt.date()
+    raise ValueError(f"Unsupported date value type: {type(value).__name__}.")
+
+
 def validate_trip_requirements(
     trip_data: dict[str, Any],
     *,
@@ -389,21 +413,30 @@ def validate_trip_requirements(
                 f"does not equal adults ({adults}) + children ({children})."
             )
 
-    if reject_past_dates:
-        raw_start = trip_data.get("start_date")
-        if raw_start is not None:
-            try:
-                start_d = (
-                    raw_start
-                    if hasattr(raw_start, "year") and not isinstance(raw_start, str)
-                    else datetime.fromisoformat(str(raw_start).strip()).date()
-                )
-                if start_d < datetime.now(timezone.utc).date():
-                    errors.append(
-                        f"Travel start date ({start_d.isoformat()}) cannot be in the past for a new booking."
-                    )
-            except ValueError:
-                errors.append(f"Invalid start_date value: {raw_start!r}.")
+    raw_start = trip_data.get("start_date")
+    raw_end = trip_data.get("end_date")
+    start_d: date | None = None
+    end_d: date | None = None
+    if raw_start is not None:
+        try:
+            start_d = _normalize_to_date(raw_start)
+        except (ValueError, TypeError):
+            errors.append(f"Invalid start_date value: {raw_start!r}.")
+    if raw_end is not None:
+        try:
+            end_d = _normalize_to_date(raw_end)
+        except (ValueError, TypeError):
+            errors.append(f"Invalid end_date value: {raw_end!r}.")
+    if start_d is not None and end_d is not None and end_d < start_d:
+        errors.append(
+            f"End date ({end_d.isoformat()}) cannot be before start date ({start_d.isoformat()})."
+        )
+
+    if reject_past_dates and start_d is not None:
+        if start_d < datetime.now(timezone.utc).date():
+            errors.append(
+                f"Travel start date ({start_d.isoformat()}) cannot be in the past for a new booking."
+            )
 
     return errors
 

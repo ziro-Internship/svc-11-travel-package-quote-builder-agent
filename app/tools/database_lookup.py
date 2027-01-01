@@ -7,6 +7,7 @@ and looking up records by unique primary key or destination.
 from __future__ import annotations
 
 import csv
+import difflib
 import json
 import re
 from datetime import date
@@ -358,6 +359,110 @@ def sanitize_record(dataset_name: str, row: dict[str, str]) -> dict[str, str]:
     if not sensitive:
         return dict(row)
     return {k: v for k, v in row.items() if k not in sensitive}
+
+
+def get_active_destinations(data_dir: Path | str | None = None) -> list[dict[str, str]]:
+    """Load all active destination rows from destinations.csv.
+
+    Returns an empty list if the dataset is missing or malformed so callers
+    can degrade gracefully without crashing or inventing destinations.
+    """
+    try:
+        rows = load_dataset("destinations", data_dir=data_dir)
+    except (ValueError, FileNotFoundError):
+        return []
+
+    active: list[dict[str, str]] = []
+    for row in rows:
+        try:
+            if parse_bool(row.get("is_active", "false"), "is_active"):
+                if row.get("destination_name", "").strip():
+                    active.append(row)
+        except ValueError:
+            continue
+    return active
+
+
+def get_active_destination_names(data_dir: Path | str | None = None) -> list[str]:
+    """Return ordered active destination names loaded dynamically from destinations.csv."""
+    seen: set[str] = set()
+    names: list[str] = []
+    for row in get_active_destinations(data_dir=data_dir):
+        name = row.get("destination_name", "").strip()
+        key = name.lower()
+        if name and key not in seen:
+            seen.add(key)
+            names.append(name)
+    return names
+
+
+def match_active_destination(
+    name: str,
+    data_dir: Path | str | None = None,
+) -> dict[str, str] | None:
+    """Case-insensitive exact match of a destination name or ID against active records."""
+    needle = (name or "").strip().lower()
+    if not needle:
+        return None
+    for row in get_active_destinations(data_dir=data_dir):
+        if (
+            row.get("destination_id", "").strip().lower() == needle
+            or row.get("destination_name", "").strip().lower() == needle
+        ):
+            return row
+    return None
+
+
+def find_destination_in_text(
+    text: str,
+    data_dir: Path | str | None = None,
+) -> dict[str, str] | None:
+    """Find the longest active destination name mentioned in free text."""
+    clean = text or ""
+    if not clean.strip():
+        return None
+    active = get_active_destinations(data_dir=data_dir)
+    if not active:
+        return None
+    # Sort longest-first so multi-word destination names take precedence
+    ordered = sorted(
+        active,
+        key=lambda r: len(r.get("destination_name", "").strip()),
+        reverse=True,
+    )
+    for row in ordered:
+        dest_name = row.get("destination_name", "").strip()
+        if not dest_name:
+            continue
+        if re.search(rf"(?<!\w){re.escape(dest_name)}(?!\w)", clean, re.I):
+            return row
+    return None
+
+
+def suggest_close_destinations(
+    candidate: str,
+    data_dir: Path | str | None = None,
+    *,
+    cutoff: float = 0.72,
+    max_matches: int = 3,
+) -> list[str]:
+    """Return close spelling matches among active destinations without auto-replacing."""
+    cleaned = (candidate or "").strip()
+    if len(cleaned) < 3:
+        return []
+    names = get_active_destination_names(data_dir=data_dir)
+    if not names:
+        return []
+    if any(n.lower() == cleaned.lower() for n in names):
+        return []
+    lower_map = {n.lower(): n for n in names}
+    raw_matches = difflib.get_close_matches(
+        cleaned.lower(),
+        list(lower_map.keys()),
+        n=max_matches,
+        cutoff=cutoff,
+    )
+    return [lower_map[m] for m in raw_matches]
 
 
 def resolve_destination(
