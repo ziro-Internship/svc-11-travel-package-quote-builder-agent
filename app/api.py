@@ -864,12 +864,30 @@ def _handle_rag_policy_response(
         rag_res = search_travel_documents_data(message)
     except Exception as exc:
         logger.exception("RAG policy retrieval failed: %s", type(exc).__name__)
-        rag_res = {"retrieval_status": "error", "results": []}
-    results = rag_res.get("results") or []
+        rag_res = {"retrieval_status": "error", "results": [], "unsupported_clauses": []}
+
+    raw_status = str(rag_res.get("retrieval_status") or "error")
+    raw_results = rag_res.get("results") or []
+    unsupported_clauses = list(rag_res.get("unsupported_clauses") or [])
+
+    if raw_status == "ok":
+        relevant_results = _filter_relevant_rag_results(message, raw_results)
+        if not relevant_results:
+            effective_status = "no_relevant_information"
+            formatted_sources: list[dict[str, Any]] = []
+        else:
+            effective_status = "ok"
+            formatted_sources = _format_rag_sources(relevant_results, query=message)
+    else:
+        relevant_results = []
+        effective_status = raw_status
+        formatted_sources = []
+
     answer = _format_grounded_rag_answer(
         message,
-        str(rag_res.get("retrieval_status") or "error"),
-        results,
+        effective_status,
+        relevant_results,
+        unsupported_clauses=unsupported_clauses,
     )
     payload: dict[str, Any] = {
         "status": "ok",
@@ -877,8 +895,8 @@ def _handle_rag_policy_response(
         "reply": answer,
         "pending_action": None,
         "workflow_status": workflow_status,
-        "retrieval_status": rag_res.get("retrieval_status", "error"),
-        "document_sources": _format_rag_sources(results, query=message),
+        "retrieval_status": effective_status,
+        "document_sources": formatted_sources,
         "synthetic_policy_notice": (
             "Answers are retrieved from synthetic demonstration policy documents."
         ),

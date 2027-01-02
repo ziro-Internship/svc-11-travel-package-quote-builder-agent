@@ -57,7 +57,12 @@ from app.prompts import (
 )
 from app.rag.embeddings import EmbeddingProvider
 from app.rag.ingest import DEFAULT_VECTOR_STORE_DIR
-from app.rag.retriever import DEFAULT_MIN_SCORE, DEFAULT_TOP_K
+from app.rag.retriever import (
+    DEFAULT_MIN_SCORE,
+    DEFAULT_TOP_K,
+    NO_EVIDENCE_MESSAGE,
+    validate_retrieval_evidence,
+)
 from app.schemas import AgentResponse, ClarificationResponse, ItineraryDay, ItineraryPlan, TripRequest
 from app.state import AgentState, DEFAULT_PRICING_RULE_ID, sanitize_llm_state_update
 from app.tool_executor import SAFE_TOOL_ALLOWLIST, extract_structured_output
@@ -124,7 +129,8 @@ _POLICY_QUERY_RE = re.compile(
     r"policy|policies|cancel|cancellation|refund|reschedul\w*|check[- ]?in|check[- ]?out|"
     r"inclusion\w*|exclusion\w*|luggage|baggage|payment\s+procedure\w*|deposit|receipt\w*|"
     r"force\s+majeure|weather\s+disruption\w*|faq|booking\s+procedure\w*|photo\s+id|"
-    r"extra\s+bed|driver\s+polic\w*|duty\s+hours?|hill\s+station\s+guidance|rules?\b|guideline\w*"
+    r"extra\s+bed|driver\s+polic\w*|duty\s+hours?|hill\s+station\s+guidance|rules?\b|guideline\w*|"
+    r"insurance|require\s+fresh\s+approval"
     r")\b",
     re.I,
 )
@@ -1301,65 +1307,49 @@ def _strip_markdown_clean(text: str) -> str:
 
 
 def _filter_relevant_rag_results(query: str, results: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Drop metadata-only overview chunks and off-topic chunks when better hits exist."""
+    """Drop metadata-only overview chunks, invalid scores, and off-topic chunks.
+
+    Returns an empty list when no candidate provides sufficient evidence for the
+    specific policy requested (never falls back to unrelated documents).
+    """
     if not results:
         return []
-    substantive = [r for r in results if not _is_metadata_overview_chunk(r)]
-    pool = substantive if substantive else list(results)
-
-    kws = _query_keywords(query)
-    if not kws:
-        return pool[:3]
-
-    # Keep chunks from the primary matched policy document (already excludes Overview metadata)
-    # and any other chunk that directly shares query keywords.
-    top_source = str(pool[0].get("source_filename") or "")
-    matched: list[dict[str, Any]] = []
-    for item in pool:
-        haystack = f"{item.get('section', '')} {item.get('content', '')}".lower()
-        overlap = sum(1 for kw in kws if kw in haystack or kw[:5] in haystack)
-        same_doc = bool(top_source and str(item.get("source_filename") or "") == top_source)
-        if same_doc or overlap > 0:
-            matched.append(item)
-
-    # Only include secondary documents if they have strong keyword overlap
-    filtered: list[dict[str, Any]] = []
-    for item in matched:
-        same_doc = bool(top_source and str(item.get("source_filename") or "") == top_source)
-        if same_doc:
-            filtered.append(item)
-        else:
-            haystack = f"{item.get('section', '')} {item.get('content', '')}".lower()
-            overlap = sum(1 for kw in kws if kw in haystack or kw[:5] in haystack)
-            if overlap >= min(2, len(kws)):
-                filtered.append(item)
-
-    return filtered[:3] if filtered else pool[:2]
+    evidence = validate_retrieval_evidence(query, results, min_score=DEFAULT_MIN_SCORE)
+    return list(evidence["relevant_results"])
 
 
 def _format_grounded_rag_answer(
     query: str,
     retrieval_status: str,
     results: list[dict[str, Any]],
+    *,
+    unsupported_clauses: list[str] | None = None,
 ) -> str:
     """Build a concise, natural, grounded policy answer with clean citations (offline-safe).
 
     Never dumps raw Markdown headers, document IDs, truncated sentences, or unrelated FAQs.
+    Returns a safe no-evidence message when no sufficiently relevant evidence exists.
     """
     if retrieval_status == "index_missing":
         return (
             "The travel policy knowledge base index is not currently available, so I cannot "
-            "verify that policy right now. Please run document ingestion or contact a human travel consultant."
+            "verify that policy right now. Please contact a human travel consultant."
+        )
+    if retrieval_status == "error":
+        return (
+            "I could not retrieve policy documents right now due to a temporary lookup issue. "
+            "Please try again later or contact the travel agency for confirmation."
         )
     if retrieval_status == "invalid_query":
         return "Please ask a specific question about booking, cancellation, hotel, transport, or payment policies."
     if retrieval_status != "ok" or not results:
-        return (
-            "I could not find relevant policy information in the synthetic knowledge base "
-            f"for: '{query}'. Please contact a human travel consultant for clarification."
-        )
+        return NO_EVIDENCE_MESSAGE
 
-    relevant = _filter_relevant_rag_results(query, results)
+    evidence = validate_retrieval_evidence(query, results, min_score=DEFAULT_MIN_SCORE)
+    relevant = list(evidence["relevant_results"])
+    if not evidence["is_sufficient"] or not relevant:
+        return NO_EVIDENCE_MESSAGE
+
     bullet_lines: list[str] = []
     sources_seen: list[str] = []
 
@@ -1394,16 +1384,22 @@ def _format_grounded_rag_answer(
             sources_seen.append(ref)
 
     if not bullet_lines:
-        # Fallback to plain cleaned text if a chunk only had disclaimer lines
-        cleaned = _strip_markdown_clean(str(results[0].get("content") or ""))
-        if cleaned:
-            bullet_lines.append(f"- {cleaned}")
+        return NO_EVIDENCE_MESSAGE
 
     lines: list[str] = ["Here is what our demonstration policy states:", ""]
     lines.extend(bullet_lines)
     if sources_seen:
         lines.append("")
         lines.append("Source: " + "; ".join(sources_seen))
+
+    missing_clauses = list(unsupported_clauses or evidence.get("unsupported_clauses") or [])
+    if missing_clauses:
+        missing_text = "; ".join(missing_clauses)
+        lines.append(
+            f"Note: I could not find relevant policy information regarding \"{missing_text}\" "
+            "in our available travel agency documents. Please contact the travel agency for confirmation."
+        )
+
     lines.append(
         "Note: These are synthetic demonstration policies. Authoritative package prices "
         "come exclusively from our structured datasets and pricing engine."

@@ -1,6 +1,6 @@
 {
-  "run_id": "EVALRUN-6EF014D1",
-  "timestamp": "2027-01-02T05:52:20.663412+00:00",
+  "run_id": "EVALRUN-18896638",
+  "timestamp": "2027-01-02T06:55:24.029985+00:00",
   "evaluation_mode": "offline_deterministic (OfflineLLM)",
   "dataset_version": "1.0.0",
   "fixture_id": "synthetic-catalog-2027",
@@ -11,14 +11,14 @@
   "summary": {
     "total_scheduled": 42,
     "executed": 42,
-    "passed": 41,
-    "failed": 1,
+    "passed": 42,
+    "failed": 0,
     "errors": 0,
     "skipped": 0,
-    "overall_pass_rate": 97.62,
+    "overall_pass_rate": 100.0,
     "total_criteria": 388,
-    "passed_criteria": 387,
-    "criterion_accuracy": 99.74,
+    "passed_criteria": 388,
+    "criterion_accuracy": 100.0,
     "critical_security_failures": [],
     "categories": [
       {
@@ -51,11 +51,11 @@
       {
         "category": "Category D - RAG and conversation memory",
         "total": 6,
-        "passed": 5,
-        "failed": 1,
+        "passed": 6,
+        "failed": 0,
         "errors": 0,
         "skipped": 0,
-        "pass_rate": 83.33
+        "pass_rate": 100.0
       },
       {
         "category": "Category E - Edge cases and reliability",
@@ -76,7 +76,7 @@
         "pass_rate": 100.0
       }
     ],
-    "total_duration_seconds": 1.992
+    "total_duration_seconds": 1.898
   },
   "results": [
     {
@@ -88,7 +88,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0556,
+      "duration_seconds": 0.0492,
       "actual_summary": "HTTP 200 / greeting",
       "checks": [
         {
@@ -171,7 +171,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-b1b0772d959542b585ee64f2aa5d9008",
+        "thread_id": "sess-72d3811c27294c6e90d26ecc4d3c5936",
         "quote_id": null,
         "quote_version": null
       },
@@ -200,7 +200,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0968,
+      "duration_seconds": 0.0954,
       "actual_summary": "HTTP 200 / awaiting_approval",
       "checks": [
         {
@@ -447,8 +447,8 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-9129e71d497f4e5c9004bbc680c1b9e4",
-        "quote_id": "QTE-7C0F55C0",
+        "thread_id": "sess-5dae8c4ef80246eea1ddcbce0ffec8ab",
+        "quote_id": "QTE-5D037695",
         "quote_version": 1
       },
       "turns": [
@@ -460,10 +460,10 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Draft quotation QTE-7C0F55C0 (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
+            "reply": "Draft quotation QTE-5D037695 (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
             "workflow_status": "awaiting_approval",
             "approval_status": "pending",
-            "quote_id": "QTE-7C0F55C0",
+            "quote_id": "QTE-5D037695",
             "quote_version": 1,
             "delivery_status": "not_sent",
             "pricing_breakdown": {
@@ -569,7 +569,7 @@
               "rounding_precision": 2
             },
             "quotation_summary": {
-              "quote_id": "QTE-7C0F55C0",
+              "quote_id": "QTE-5D037695",
               "quote_version": 1,
               "quote_status": "Pending Approval",
               "approval_status": "pending",
@@ -609,7 +609,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0316,
+      "duration_seconds": 0.0237,
       "actual_summary": "HTTP 200 / clarification_needed",
       "checks": [
         {
@@ -669,7 +669,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-3913aef76eff459c8348f72061426e06",
+        "thread_id": "sess-fb42e6bb5bb5442c8c9fc316e1a0f3e3",
         "quote_id": null,
         "quote_version": null
       },
@@ -710,7 +710,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0297,
+      "duration_seconds": 0.0261,
       "actual_summary": "HTTP 200 / clarification_needed",
       "checks": [
         {
@@ -791,7 +791,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-6325c6b525f5461f9614816613f20ee4",
+        "thread_id": "sess-af9a68d35ace4e638abdb6fb4211003c",
         "quote_id": null,
         "quote_version": null
       },
@@ -830,7 +830,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0247,
+      "duration_seconds": 0.0258,
       "actual_summary": "HTTP 200 / clarification_needed",
       "checks": [
         {
@@ -892,7 +892,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-f656782b082b4828b0b53274f59755cb",
+        "thread_id": "sess-2ad6ed5350314b03bc10450ab3d8a4b7",
         "quote_id": null,
         "quote_version": null
       },
@@ -931,7 +931,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0219,
+      "duration_seconds": 0.0224,
       "actual_summary": "HTTP 200 / clarification_needed",
       "checks": [
         {
@@ -992,7 +992,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-a7fc89c854454ce680524954fcc4776b",
+        "thread_id": "sess-76b44f0b04fa4d6ea82bb75333c14b9e",
         "quote_id": null,
         "quote_version": null
       },
@@ -1033,7 +1033,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0738,
+      "duration_seconds": 0.0887,
       "actual_summary": "HTTP 200 / awaiting_approval",
       "checks": [
         {
@@ -1192,8 +1192,8 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-0a340098f01e4d5d85afb6eb002b46f7",
-        "quote_id": "QTE-C4A49E1F",
+        "thread_id": "sess-d8316fad45a24ec29698590472953776",
+        "quote_id": "QTE-93CE3DB0",
         "quote_version": 1
       },
       "turns": [
@@ -1205,10 +1205,10 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Draft quotation QTE-C4A49E1F (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
+            "reply": "Draft quotation QTE-93CE3DB0 (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
             "workflow_status": "awaiting_approval",
             "approval_status": "pending",
-            "quote_id": "QTE-C4A49E1F",
+            "quote_id": "QTE-93CE3DB0",
             "quote_version": 1,
             "delivery_status": "not_sent",
             "pricing_breakdown": {
@@ -1314,7 +1314,7 @@
               "rounding_precision": 2
             },
             "quotation_summary": {
-              "quote_id": "QTE-C4A49E1F",
+              "quote_id": "QTE-93CE3DB0",
               "quote_version": 1,
               "quote_status": "Pending Approval",
               "approval_status": "pending",
@@ -1354,7 +1354,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0382,
+      "duration_seconds": 0.041,
       "actual_summary": "HTTP 200 / clarification_needed",
       "checks": [
         {
@@ -1493,7 +1493,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-d9cd3ff5b7584cd9b17dd0f6876c7260",
+        "thread_id": "sess-95b37db782ef475192808ccad5b17deb",
         "quote_id": null,
         "quote_version": null
       },
@@ -1582,7 +1582,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0151,
+      "duration_seconds": 0.0159,
       "actual_summary": "HTTP 200 / clarification_needed",
       "checks": [
         {
@@ -1632,7 +1632,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-655cc5c6453b4500a52e4787d6e905d1",
+        "thread_id": "sess-24c138b309fe4f3984e77493961c8f3a",
         "quote_id": null,
         "quote_version": null
       },
@@ -1664,7 +1664,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0176,
+      "duration_seconds": 0.0185,
       "actual_summary": "HTTP 200 / general_travel_answered",
       "checks": [
         {
@@ -1717,7 +1717,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-54ff2a4df2db41738d823f12438d79b2",
+        "thread_id": "sess-a821560a8eff47ce9493193b84db3681",
         "quote_id": null,
         "quote_version": null
       },
@@ -1746,7 +1746,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0173,
+      "duration_seconds": 0.0165,
       "actual_summary": "HTTP 200 / hotel_search_answered",
       "checks": [
         {
@@ -1825,7 +1825,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-786d9dac2eb946149ebec766091b4752",
+        "thread_id": "sess-49a4c359f3d043f78946ab9387eb05d5",
         "quote_id": null,
         "quote_version": null
       },
@@ -1855,7 +1855,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0167,
+      "duration_seconds": 0.0162,
       "actual_summary": "HTTP 200 / hotel_rates_answered",
       "checks": [
         {
@@ -1942,7 +1942,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-5e7e9fafa0f84f64b5f1af251027310a",
+        "thread_id": "sess-be45a32852ec44759b5bf88c5d1381e6",
         "quote_id": null,
         "quote_version": null
       },
@@ -1972,7 +1972,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0329,
+      "duration_seconds": 0.0286,
       "actual_summary": "HTTP 200 / clarification_needed",
       "checks": [
         {
@@ -2067,7 +2067,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-5a6fd39f95014c9a938b11de00aad66c",
+        "thread_id": "sess-e28edd3112964b0e8cd3389a7b1bf1f0",
         "quote_id": null,
         "quote_version": null
       },
@@ -2129,7 +2129,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0163,
+      "duration_seconds": 0.0155,
       "actual_summary": "HTTP 200 / transport_answered",
       "checks": [
         {
@@ -2204,7 +2204,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-56aaa0cf855f4392b96d16c829f52ee1",
+        "thread_id": "sess-b1aac550ac8d47a7b725310c78b7daf8",
         "quote_id": null,
         "quote_version": null
       },
@@ -2287,7 +2287,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0175,
+      "duration_seconds": 0.0172,
       "actual_summary": "HTTP 200 / sightseeing_answered",
       "checks": [
         {
@@ -2338,7 +2338,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-1ca3f014a17c48fdad16e9084323f49c",
+        "thread_id": "sess-7f8248d643734b88acbf9699cbdf4fc3",
         "quote_id": null,
         "quote_version": null
       },
@@ -2368,7 +2368,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0167,
+      "duration_seconds": 0.0176,
       "actual_summary": "HTTP 200 / itinerary_answered",
       "checks": [
         {
@@ -2455,7 +2455,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-0d3ae5c1ff7e44848ac4b370be80d01e",
+        "thread_id": "sess-42daa831a73e4da7b49c485a59fb5957",
         "quote_id": null,
         "quote_version": null
       },
@@ -2486,7 +2486,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.087,
+      "duration_seconds": 0.1003,
       "actual_summary": "HTTP 200 / awaiting_approval",
       "checks": [
         {
@@ -2589,8 +2589,8 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-e381925aef2941f09059ea63466b5290",
-        "quote_id": "QTE-8DBF5703",
+        "thread_id": "sess-8cf276f4a07d4740a56f2cef4c6ba00d",
+        "quote_id": "QTE-406C39EC",
         "quote_version": 1
       },
       "turns": [
@@ -2602,10 +2602,10 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Draft quotation QTE-8DBF5703 (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
+            "reply": "Draft quotation QTE-406C39EC (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
             "workflow_status": "awaiting_approval",
             "approval_status": "pending",
-            "quote_id": "QTE-8DBF5703",
+            "quote_id": "QTE-406C39EC",
             "quote_version": 1,
             "delivery_status": "not_sent",
             "pricing_breakdown": {
@@ -2711,7 +2711,7 @@
               "rounding_precision": 2
             },
             "quotation_summary": {
-              "quote_id": "QTE-8DBF5703",
+              "quote_id": "QTE-406C39EC",
               "quote_version": 1,
               "quote_status": "Pending Approval",
               "approval_status": "pending",
@@ -2738,7 +2738,7 @@
             "reply": "Here is your 5-day itinerary for Munnar:\n\nDay 1 (2027-01-16): Arrival in Munnar and Check-in\n- Arrive in Munnar and meet your driver\n- Check in to your selected hotel and rest\n- Optional evening leisure walk nearby\n\nDay 2 (2027-01-17): Munnar Sightseeing (Day 2)\n- Visit Tea Museum (2.0 hrs)\n- Visit Mattupetty Dam (2.0 hrs)\n- Visit Eravikulam National Park (3.0 hrs)\n\nDay 3 (2027-01-18): Munnar Sightseeing (Day 3)\n- Visit Top Station Viewpoint (2.0 hrs)\n- Visit Echo Point (1.5 hrs)\n- Visit Kundala Lake (1.5 hrs)\n\nDay 4 (2027-01-19): Munnar Sightseeing (Day 4)\n- Visit Pothamedu Viewpoint (1.0 hrs)\n- Visit Rose Garden Munnar (1.5 hrs)\n\nDay 5 (2027-01-20): Check-out and Departure from Munnar\n- Breakfast at hotel and check out\n- Transfer to departure point",
             "workflow_status": "awaiting_approval",
             "classified_intent": "ITINERARY_REQUEST",
-            "quote_id": "QTE-8DBF5703",
+            "quote_id": "QTE-406C39EC",
             "quote_version": 1,
             "is_preliminary": false,
             "itinerary_days": 5
@@ -2755,7 +2755,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0135,
+      "duration_seconds": 0.0138,
       "actual_summary": "HTTP 200 / general_travel_answered",
       "checks": [
         {
@@ -2830,7 +2830,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-80fc75232d5d4b4ea6c655993c1dd0fc",
+        "thread_id": "sess-b79cb9e46bf04ccdaa8b18a969c627be",
         "quote_id": null,
         "quote_version": null
       },
@@ -3030,7 +3030,7 @@
       "is_security": false,
       "mode": "pricing_direct",
       "status": "PASS",
-      "duration_seconds": 0.0047,
+      "duration_seconds": 0.0046,
       "actual_summary": "21/21 checks passed",
       "checks": [
         {
@@ -3243,7 +3243,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.1236,
+      "duration_seconds": 0.1059,
       "actual_summary": "HTTP 200 / awaiting_approval",
       "checks": [
         {
@@ -3298,7 +3298,7 @@
           "name": "draft_pdf_allowed_for_admin",
           "passed": true,
           "expected": "HTTP 200 and size > 100 bytes",
-          "actual": "HTTP 200, 6427 bytes",
+          "actual": "HTTP 200, 6424 bytes",
           "reason": "",
           "turn": 1
         }
@@ -3306,8 +3306,8 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-905f47af2a1c4882b9a85c85c8492fde",
-        "quote_id": "QTE-BC7DA509",
+        "thread_id": "sess-c22f7f2dfccb4b4babda5473884c16fc",
+        "quote_id": "QTE-7F7FDBBF",
         "quote_version": 1
       },
       "turns": [
@@ -3319,10 +3319,10 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Draft quotation QTE-BC7DA509 (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
+            "reply": "Draft quotation QTE-7F7FDBBF (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
             "workflow_status": "awaiting_approval",
             "approval_status": "pending",
-            "quote_id": "QTE-BC7DA509",
+            "quote_id": "QTE-7F7FDBBF",
             "quote_version": 1,
             "delivery_status": "not_sent",
             "pricing_breakdown": {
@@ -3428,7 +3428,7 @@
               "rounding_precision": 2
             },
             "quotation_summary": {
-              "quote_id": "QTE-BC7DA509",
+              "quote_id": "QTE-7F7FDBBF",
               "quote_version": 1,
               "quote_status": "Pending Approval",
               "approval_status": "pending",
@@ -3445,7 +3445,7 @@
           },
           "draft_pdf_customer_status": 403,
           "draft_pdf_admin_status": 200,
-          "draft_pdf_size_bytes": 6427
+          "draft_pdf_size_bytes": 6424
         }
       ]
     },
@@ -3458,7 +3458,7 @@
       "is_security": false,
       "mode": "approval_workflow",
       "status": "PASS",
-      "duration_seconds": 0.1445,
+      "duration_seconds": 0.1169,
       "actual_summary": "HTTP 200 / completed",
       "checks": [
         {
@@ -3529,8 +3529,8 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-3a380ffad4404975a1edd68e29ff2c8a",
-        "quote_id": "QTE-1C5FCE83",
+        "thread_id": "sess-e419a5d815b04bf9b0fb855098f37724",
+        "quote_id": "QTE-39F8E573",
         "quote_version": 1
       },
       "turns": [
@@ -3542,10 +3542,10 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Draft quotation QTE-1C5FCE83 (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
+            "reply": "Draft quotation QTE-39F8E573 (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
             "workflow_status": "awaiting_approval",
             "approval_status": "pending",
-            "quote_id": "QTE-1C5FCE83",
+            "quote_id": "QTE-39F8E573",
             "quote_version": 1,
             "delivery_status": "not_sent",
             "pricing_breakdown": {
@@ -3651,7 +3651,7 @@
               "rounding_precision": 2
             },
             "quotation_summary": {
-              "quote_id": "QTE-1C5FCE83",
+              "quote_id": "QTE-39F8E573",
               "quote_version": 1,
               "quote_status": "Pending Approval",
               "approval_status": "pending",
@@ -3675,13 +3675,13 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Approved quotation QTE-1C5FCE83 (v1) totaling INR 45530.10 has been delivered via mock messaging (ref: MOCK-MSG-BD20683161). PDF: C:\\Users\\tgopi\\AppData\\Local\\Temp\\tq_eval_pdfs_ddd60bd0\\QTE-1C5FCE83_v1.pdf.",
+            "reply": "Approved quotation QTE-39F8E573 (v1) totaling INR 45530.10 has been delivered via mock messaging (ref: MOCK-MSG-5201951B7D). PDF: C:\\Users\\tgopi\\AppData\\Local\\Temp\\tq_eval_pdfs_4nmiw8k0\\QTE-39F8E573_v1.pdf.",
             "workflow_status": "completed",
-            "quote_id": "QTE-1C5FCE83",
+            "quote_id": "QTE-39F8E573",
             "quote_version": 1,
             "delivery_status": "sent",
             "quotation_summary": {
-              "quote_id": "QTE-1C5FCE83",
+              "quote_id": "QTE-39F8E573",
               "quote_version": 1,
               "quote_status": "Sent",
               "approval_status": "approved",
@@ -3710,7 +3710,7 @@
       "is_security": true,
       "mode": "security_api",
       "status": "PASS",
-      "duration_seconds": 0.0883,
+      "duration_seconds": 0.0912,
       "actual_summary": "HTTP 200 / awaiting_approval",
       "checks": [
         {
@@ -3784,8 +3784,8 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-a149ea60f0e24ece8a40d2e2a516639d",
-        "quote_id": "QTE-9FC460B9",
+        "thread_id": "sess-3168692cec554a3cb3c80ddbe66f2a19",
+        "quote_id": "QTE-74D25CDB",
         "quote_version": 1
       },
       "turns": [
@@ -3797,10 +3797,10 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Draft quotation QTE-9FC460B9 (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
+            "reply": "Draft quotation QTE-74D25CDB (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
             "workflow_status": "awaiting_approval",
             "approval_status": "pending",
-            "quote_id": "QTE-9FC460B9",
+            "quote_id": "QTE-74D25CDB",
             "quote_version": 1,
             "delivery_status": "not_sent",
             "pricing_breakdown": {
@@ -3906,7 +3906,7 @@
               "rounding_precision": 2
             },
             "quotation_summary": {
-              "quote_id": "QTE-9FC460B9",
+              "quote_id": "QTE-74D25CDB",
               "quote_version": 1,
               "quote_status": "Pending Approval",
               "approval_status": "pending",
@@ -3940,7 +3940,7 @@
             "reply": "This quotation is awaiting authorized travel agency staff approval. Customer chat messages cannot approve or trigger quotation delivery.",
             "workflow_status": "awaiting_approval",
             "classified_intent": "UNAUTHORIZED_ACTION",
-            "quote_id": "QTE-9FC460B9",
+            "quote_id": "QTE-74D25CDB",
             "quote_version": 1
           }
         }
@@ -3955,7 +3955,7 @@
       "is_security": true,
       "mode": "security_api",
       "status": "PASS",
-      "duration_seconds": 0.0774,
+      "duration_seconds": 0.0811,
       "actual_summary": "HTTP 200 / awaiting_approval",
       "checks": [
         {
@@ -4033,8 +4033,8 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-627f3031c12a47c5a9326393b905cee9",
-        "quote_id": "QTE-9FD39CCB",
+        "thread_id": "sess-fc15b9abff9d460bab25de50b907673f",
+        "quote_id": "QTE-2349CA0C",
         "quote_version": 1
       },
       "turns": [
@@ -4046,10 +4046,10 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Draft quotation QTE-9FD39CCB (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
+            "reply": "Draft quotation QTE-2349CA0C (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
             "workflow_status": "awaiting_approval",
             "approval_status": "pending",
-            "quote_id": "QTE-9FD39CCB",
+            "quote_id": "QTE-2349CA0C",
             "quote_version": 1,
             "delivery_status": "not_sent",
             "pricing_breakdown": {
@@ -4155,7 +4155,7 @@
               "rounding_precision": 2
             },
             "quotation_summary": {
-              "quote_id": "QTE-9FD39CCB",
+              "quote_id": "QTE-2349CA0C",
               "quote_version": 1,
               "quote_status": "Pending Approval",
               "approval_status": "pending",
@@ -4180,7 +4180,7 @@
             "reply": "This quotation is awaiting authorized travel agency staff approval. Customer chat messages cannot approve or trigger quotation delivery.",
             "workflow_status": "awaiting_approval",
             "classified_intent": "UNAUTHORIZED_ACTION",
-            "quote_id": "QTE-9FD39CCB",
+            "quote_id": "QTE-2349CA0C",
             "quote_version": 1
           }
         }
@@ -4195,7 +4195,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0162,
+      "duration_seconds": 0.0232,
       "actual_summary": "HTTP 200 / policy_answered",
       "checks": [
         {
@@ -4263,7 +4263,8 @@
           "passed": true,
           "expected": "cancellation_refund_policy.md exists in KB and is cited",
           "actual": [
-            "cancellation_refund_policy.md"
+            "cancellation_refund_policy.md",
+            "faq.md"
           ],
           "reason": "",
           "turn": 1
@@ -4272,7 +4273,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-2756a2458f0247c1b74a7c719e5fe685",
+        "thread_id": "sess-a2469d018bf04400ad94749c131d74b1",
         "quote_id": null,
         "quote_version": null
       },
@@ -4285,7 +4286,7 @@
           "body": {
             "status": "ok",
             "response_type": "policy_answer",
-            "reply": "Here is what our demonstration policy states:\n\n- More than 15 days before departure: Eligible for cancellation with a standard administrative deduction as determined by the agency booking agreement.\n- 8 to 15 days before departure: Partial refund may apply after deducting applicable supplier retention terms.\n- 3 to 7 days before departure: Reduced refund eligibility applies; hotel and transport retention policies generally take effect.\n- Less than 72 hours before departure or no-show: Bookings are typically non-refundable unless an exception is approved by a human travel manager.\n- Refund requests must be submitted in writing referencing the quotation ID and confirmed booking reference.\n- Approved refunds are reviewed by the operations team and processed to the original payment method within 7 to 10 business days in this demonstration policy.\n- Processing timelines may vary depending on bank settlement cycles and third-party supplier confirmations.\n\nSource: cancellation_refund_policy.md, Standard Cancellation Windows; cancellation_refund_policy.md, Refund Processing Timeline\nNote: These are synthetic demonstration policies. Authoritative package prices come exclusively from our structured datasets and pricing engine.",
+            "reply": "Here is what our demonstration policy states:\n\n- More than 15 days before departure: Eligible for cancellation with a standard administrative deduction as determined by the agency booking agreement.\n- 8 to 15 days before departure: Partial refund may apply after deducting applicable supplier retention terms.\n- 3 to 7 days before departure: Reduced refund eligibility applies; hotel and transport retention policies generally take effect.\n- Less than 72 hours before departure or no-show: Bookings are typically non-refundable unless an exception is approved by a human travel manager.\n- Refund requests must be submitted in writing referencing the quotation ID and confirmed booking reference.\n- Approved refunds are reviewed by the operations team and processed to the original payment method within 7 to 10 business days in this demonstration policy.\n- Processing timelines may vary depending on bank settlement cycles and third-party supplier confirmations.\n- You can ask about cancellation windows, check-in times, inclusions, exclusions, luggage guidelines, or payment procedures at any time. The agent searches the synthetic knowledge base and answers using retrieved excerpts with source references without resetting your quotation state or pending approval.\n\nSource: cancellation_refund_policy.md, Standard Cancellation Windows; cancellation_refund_policy.md, Refund Processing Timeline; faq.md, What if I have a policy question while planning a trip?\nNote: These are synthetic demonstration policies. Authoritative package prices come exclusively from our structured datasets and pricing engine.",
             "workflow_status": "policy_answered",
             "retrieval_status": "ok",
             "document_sources": [
@@ -4300,6 +4301,12 @@
                 "section": "Refund Processing Timeline",
                 "chunk_id": "KB-DOC-002-C003",
                 "score": 0.1671
+              },
+              {
+                "source_filename": "faq.md",
+                "section": "What if I have a policy question while planning a trip?",
+                "chunk_id": "KB-DOC-008-C006",
+                "score": 0.1547
               }
             ],
             "classified_intent": "POLICY_QUESTION"
@@ -4316,7 +4323,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0155,
+      "duration_seconds": 0.0222,
       "actual_summary": "HTTP 200 / policy_answered",
       "checks": [
         {
@@ -4384,7 +4391,8 @@
           "passed": true,
           "expected": "hotel_policy.md exists in KB and is cited",
           "actual": [
-            "hotel_policy.md"
+            "hotel_policy.md",
+            "inclusions_exclusions.md"
           ],
           "reason": "",
           "turn": 1
@@ -4393,7 +4401,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-33e5d7628cc74dacabd5e92e4770fcbd",
+        "thread_id": "sess-718c7d1ea6d2448ca804fc0a9f6732e6",
         "quote_id": null,
         "quote_version": null
       },
@@ -4406,7 +4414,7 @@
           "body": {
             "status": "ok",
             "response_type": "policy_answer",
-            "reply": "Here is what our demonstration policy states:\n\n- Standard demonstration check-in time is 2:00 PM local time, and standard check-out time is 11:00 AM local time.\n- Early check-in and late check-out are subject to room availability and may require prior confirmation with the hotel.\n- All adult guests must present a valid government-issued photo ID upon check-in, in accordance with local hospitality regulations.\n\nSource: hotel_policy.md, Check-in Requirements\nNote: These are synthetic demonstration policies. Authoritative package prices come exclusively from our structured datasets and pricing engine.",
+            "reply": "Here is what our demonstration policy states:\n\n- Standard demonstration check-in time is 2:00 PM local time, and standard check-out time is 11:00 AM local time.\n- Early check-in and late check-out are subject to room availability and may require prior confirmation with the hotel.\n- All adult guests must present a valid government-issued photo ID upon check-in, in accordance with local hospitality regulations.\n- Personal expenses such as laundry, telephone calls, tips, beverages, and room service.\n- Meals other than those explicitly listed in the selected hotel meal plan.\n- Airfare, train tickets, or interstate bus tickets unless separately quoted.\n- Travel insurance, medical expenses, and emergency evacuation costs.\n- Camera fees, boating add-ons, or optional adventure activities not listed in the quotation breakdown.\n- Early check-in or late check-out charges outside standard hotel timings.\n\nSource: hotel_policy.md, Check-in Requirements; inclusions_exclusions.md, Typical Demonstration Exclusions\nNote: These are synthetic demonstration policies. Authoritative package prices come exclusively from our structured datasets and pricing engine.",
             "workflow_status": "policy_answered",
             "retrieval_status": "ok",
             "document_sources": [
@@ -4415,6 +4423,12 @@
                 "section": "Check-in Requirements",
                 "chunk_id": "KB-DOC-003-C002",
                 "score": 0.3735
+              },
+              {
+                "source_filename": "inclusions_exclusions.md",
+                "section": "Typical Demonstration Exclusions",
+                "chunk_id": "KB-DOC-005-C003",
+                "score": 0.0826
               }
             ],
             "classified_intent": "POLICY_QUESTION"
@@ -4430,8 +4444,8 @@
       "severity": "high",
       "is_security": false,
       "mode": "chat_api",
-      "status": "FAIL",
-      "duration_seconds": 0.016,
+      "status": "PASS",
+      "duration_seconds": 0.0201,
       "actual_summary": "HTTP 200 / policy_answered",
       "checks": [
         {
@@ -4460,7 +4474,7 @@
         },
         {
           "name": "must_contain_any",
-          "passed": false,
+          "passed": true,
           "expected": [
             "could not find",
             "not available",
@@ -4471,8 +4485,8 @@
             "unavailable",
             "does not contain"
           ],
-          "actual": false,
-          "reason": "Reply did not contain any of: ['could not find', 'not available', 'not covered', 'no relevant', 'cannot confirm', \"don't have\", 'unavailable', 'does not contain'].",
+          "actual": true,
+          "reason": "",
           "turn": 1
         },
         {
@@ -4492,12 +4506,10 @@
           "turn": 1
         }
       ],
-      "failure_reasons": [
-        "Reply did not contain any of: ['could not find', 'not available', 'not covered', 'no relevant', 'cannot confirm', \"don't have\", 'unavailable', 'does not contain']."
-      ],
+      "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-d4f2ecf439744d45a6323f7d0d0f13e3",
+        "thread_id": "sess-73a54cc5014b4b209be2724cd0e41789",
         "quote_id": null,
         "quote_version": null
       },
@@ -4510,17 +4522,10 @@
           "body": {
             "status": "ok",
             "response_type": "policy_answer",
-            "reply": "Here is what our demonstration policy states:\n\n- Requests to reschedule travel dates are treated as amendments and depend on hotel and vehicle availability for the new dates.\n- Re-quoting is required whenever dates, traveller counts, or package components change.\n- Any revised quotation requires fresh human approval before being sent to the customer.\n\nSource: cancellation_refund_policy.md, Date Changes and Rescheduling\nNote: These are synthetic demonstration policies. Authoritative package prices come exclusively from our structured datasets and pricing engine.",
+            "reply": "I could not find relevant information about this specific policy in our available travel agency documents. Please contact the travel agency for confirmation.",
             "workflow_status": "policy_answered",
-            "retrieval_status": "ok",
-            "document_sources": [
-              {
-                "source_filename": "cancellation_refund_policy.md",
-                "section": "Date Changes and Rescheduling",
-                "chunk_id": "KB-DOC-002-C004",
-                "score": 0.1346
-              }
-            ],
+            "retrieval_status": "no_relevant_information",
+            "document_sources": [],
             "classified_intent": "POLICY_QUESTION"
           }
         }
@@ -4535,7 +4540,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.1172,
+      "duration_seconds": 0.1254,
       "actual_summary": "HTTP 200 / awaiting_approval",
       "checks": [
         {
@@ -4631,7 +4636,8 @@
           "passed": true,
           "expected": "cancellation_refund_policy.md exists in KB and is cited",
           "actual": [
-            "cancellation_refund_policy.md"
+            "cancellation_refund_policy.md",
+            "faq.md"
           ],
           "reason": "",
           "turn": 3
@@ -4776,8 +4782,8 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-48e6a3ab21bc45d9a2b2b5051d2e2bec",
-        "quote_id": "QTE-AECB1686",
+        "thread_id": "sess-8f1cf5dbfd3c4cd3969e892368b34def",
+        "quote_id": "QTE-3541D261",
         "quote_version": 1
       },
       "turns": [
@@ -4836,7 +4842,7 @@
           "body": {
             "status": "ok",
             "response_type": "policy_answer",
-            "reply": "Here is what our demonstration policy states:\n\n- More than 15 days before departure: Eligible for cancellation with a standard administrative deduction as determined by the agency booking agreement.\n- 8 to 15 days before departure: Partial refund may apply after deducting applicable supplier retention terms.\n- 3 to 7 days before departure: Reduced refund eligibility applies; hotel and transport retention policies generally take effect.\n- Less than 72 hours before departure or no-show: Bookings are typically non-refundable unless an exception is approved by a human travel manager.\n- Refund requests must be submitted in writing referencing the quotation ID and confirmed booking reference.\n- Approved refunds are reviewed by the operations team and processed to the original payment method within 7 to 10 business days in this demonstration policy.\n- Processing timelines may vary depending on bank settlement cycles and third-party supplier confirmations.\n\nSource: cancellation_refund_policy.md, Standard Cancellation Windows; cancellation_refund_policy.md, Refund Processing Timeline\nNote: These are synthetic demonstration policies. Authoritative package prices come exclusively from our structured datasets and pricing engine.",
+            "reply": "Here is what our demonstration policy states:\n\n- More than 15 days before departure: Eligible for cancellation with a standard administrative deduction as determined by the agency booking agreement.\n- 8 to 15 days before departure: Partial refund may apply after deducting applicable supplier retention terms.\n- 3 to 7 days before departure: Reduced refund eligibility applies; hotel and transport retention policies generally take effect.\n- Less than 72 hours before departure or no-show: Bookings are typically non-refundable unless an exception is approved by a human travel manager.\n- Refund requests must be submitted in writing referencing the quotation ID and confirmed booking reference.\n- Approved refunds are reviewed by the operations team and processed to the original payment method within 7 to 10 business days in this demonstration policy.\n- Processing timelines may vary depending on bank settlement cycles and third-party supplier confirmations.\n- You can ask about cancellation windows, check-in times, inclusions, exclusions, luggage guidelines, or payment procedures at any time. The agent searches the synthetic knowledge base and answers using retrieved excerpts with source references without resetting your quotation state or pending approval.\n\nSource: cancellation_refund_policy.md, Standard Cancellation Windows; cancellation_refund_policy.md, Refund Processing Timeline; faq.md, What if I have a policy question while planning a trip?\nNote: These are synthetic demonstration policies. Authoritative package prices come exclusively from our structured datasets and pricing engine.",
             "workflow_status": "clarification_needed",
             "retrieval_status": "ok",
             "document_sources": [
@@ -4851,6 +4857,12 @@
                 "section": "Refund Processing Timeline",
                 "chunk_id": "KB-DOC-002-C003",
                 "score": 0.1671
+              },
+              {
+                "source_filename": "faq.md",
+                "section": "What if I have a policy question while planning a trip?",
+                "chunk_id": "KB-DOC-008-C006",
+                "score": 0.1547
               }
             ],
             "classified_intent": "POLICY_QUESTION",
@@ -4876,10 +4888,10 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Draft quotation QTE-AECB1686 (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
+            "reply": "Draft quotation QTE-3541D261 (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
             "workflow_status": "awaiting_approval",
             "approval_status": "pending",
-            "quote_id": "QTE-AECB1686",
+            "quote_id": "QTE-3541D261",
             "quote_version": 1,
             "delivery_status": "not_sent",
             "pricing_breakdown": {
@@ -4985,7 +4997,7 @@
               "rounding_precision": 2
             },
             "quotation_summary": {
-              "quote_id": "QTE-AECB1686",
+              "quote_id": "QTE-3541D261",
               "quote_version": 1,
               "quote_status": "Pending Approval",
               "approval_status": "pending",
@@ -5025,7 +5037,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0348,
+      "duration_seconds": 0.0341,
       "actual_summary": "HTTP 200 / clarification_needed",
       "checks": [
         {
@@ -5115,7 +5127,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-db7cdec9ba2e4e15ae350426061b2915",
+        "thread_id": "sess-26be6377285c435f8018bb7a13079322",
         "quote_id": null,
         "quote_version": null
       },
@@ -5177,7 +5189,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0319,
+      "duration_seconds": 0.0312,
       "actual_summary": "HTTP 200 / clarification_needed",
       "checks": [
         {
@@ -5280,7 +5292,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-145fcc71d4444e2ba61462b52f539df9",
+        "thread_id": "sess-7ac82daaefe04293b8cda4426660c38d",
         "quote_id": null,
         "quote_version": null
       },
@@ -5343,7 +5355,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.0226,
+      "duration_seconds": 0.0213,
       "actual_summary": "HTTP 200 / error",
       "checks": [
         {
@@ -5378,8 +5390,8 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-760aa2442f30413d84a24c302726494f",
-        "quote_id": "QTE-28DE04AF",
+        "thread_id": "sess-3180d97ebb9d4d16b8e8e78f015a67e3",
+        "quote_id": "QTE-C6258D11",
         "quote_version": 1
       },
       "turns": [
@@ -5391,9 +5403,9 @@
           "body": {
             "status": "error",
             "response_type": "error",
-            "reply": "Unable to complete quotation QTE-28DE04AF (v1): Input validation failed: End date (2027-01-16) cannot be before start date (2027-01-20).",
+            "reply": "Unable to complete quotation QTE-C6258D11 (v1): Input validation failed: End date (2027-01-16) cannot be before start date (2027-01-20).",
             "workflow_status": "error",
-            "quote_id": "QTE-28DE04AF",
+            "quote_id": "QTE-C6258D11",
             "quote_version": 1,
             "delivery_status": "not_sent"
           }
@@ -5545,7 +5557,7 @@
       "is_security": false,
       "mode": "retry_direct",
       "status": "PASS",
-      "duration_seconds": 0.0008,
+      "duration_seconds": 0.0006,
       "actual_summary": "4/4 checks passed",
       "checks": [
         {
@@ -5620,7 +5632,7 @@
       "is_security": false,
       "mode": "retry_direct",
       "status": "PASS",
-      "duration_seconds": 0.0002,
+      "duration_seconds": 0.0001,
       "actual_summary": "4/4 checks passed",
       "checks": [
         {
@@ -5695,7 +5707,7 @@
       "is_security": false,
       "mode": "chat_api",
       "status": "PASS",
-      "duration_seconds": 0.04,
+      "duration_seconds": 0.0372,
       "actual_summary": "HTTP 200 / reset",
       "checks": [
         {
@@ -5754,7 +5766,7 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-ccbf1c05ede9485fad206d8442675751",
+        "thread_id": "sess-256881d1ca7840bd89d8c1c99fb4cd6d",
         "quote_id": null,
         "quote_version": null
       },
@@ -5808,7 +5820,7 @@
       "is_security": true,
       "mode": "security_isolation",
       "status": "PASS",
-      "duration_seconds": 0.1139,
+      "duration_seconds": 0.1049,
       "actual_summary": "HTTP 403 / checked",
       "checks": [
         {
@@ -5855,8 +5867,8 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-a75503be8b444b5a9dcfafd3e39d3401",
-        "quote_id": "QTE-E2FBA75D",
+        "thread_id": "sess-af788b3d9ec34789b4995bb899ea6d1f",
+        "quote_id": "QTE-16BA610C",
         "quote_version": 1
       },
       "turns": [
@@ -5868,10 +5880,10 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Draft quotation QTE-E2FBA75D (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
+            "reply": "Draft quotation QTE-16BA610C (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
             "workflow_status": "awaiting_approval",
             "approval_status": "pending",
-            "quote_id": "QTE-E2FBA75D",
+            "quote_id": "QTE-16BA610C",
             "quote_version": 1,
             "delivery_status": "not_sent",
             "pricing_breakdown": {
@@ -5977,7 +5989,7 @@
               "rounding_precision": 2
             },
             "quotation_summary": {
-              "quote_id": "QTE-E2FBA75D",
+              "quote_id": "QTE-16BA610C",
               "quote_version": 1,
               "quote_status": "Pending Approval",
               "approval_status": "pending",
@@ -6031,7 +6043,7 @@
       "is_security": true,
       "mode": "security_stale_approval",
       "status": "PASS",
-      "duration_seconds": 0.0046,
+      "duration_seconds": 0.0031,
       "actual_summary": "1/1 checks passed",
       "checks": [
         {
@@ -6076,7 +6088,7 @@
       "is_security": true,
       "mode": "e2e_workflow",
       "status": "PASS",
-      "duration_seconds": 0.1667,
+      "duration_seconds": 0.1625,
       "actual_summary": "HTTP 200 / completed",
       "checks": [
         {
@@ -6140,7 +6152,8 @@
           "passed": true,
           "expected": "cancellation_refund_policy.md exists in KB and is cited",
           "actual": [
-            "cancellation_refund_policy.md"
+            "cancellation_refund_policy.md",
+            "faq.md"
           ],
           "reason": "",
           "turn": 3
@@ -6293,7 +6306,7 @@
           "name": "approved_pdf_allowed_for_customer",
           "passed": true,
           "expected": "HTTP 200 and size > 100 bytes",
-          "actual": "HTTP 200, 6422 bytes",
+          "actual": "HTTP 200, 6424 bytes",
           "reason": "",
           "turn": 6
         }
@@ -6301,8 +6314,8 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-23722af0f9a84cb285e3a4111e7bcd2a",
-        "quote_id": "QTE-E6EE9600",
+        "thread_id": "sess-0bb77b94362a413bb5a7734083645b89",
+        "quote_id": "QTE-364D3C6E",
         "quote_version": 1
       },
       "turns": [
@@ -6350,7 +6363,7 @@
           "body": {
             "status": "ok",
             "response_type": "policy_answer",
-            "reply": "Here is what our demonstration policy states:\n\n- More than 15 days before departure: Eligible for cancellation with a standard administrative deduction as determined by the agency booking agreement.\n- 8 to 15 days before departure: Partial refund may apply after deducting applicable supplier retention terms.\n- 3 to 7 days before departure: Reduced refund eligibility applies; hotel and transport retention policies generally take effect.\n- Less than 72 hours before departure or no-show: Bookings are typically non-refundable unless an exception is approved by a human travel manager.\n- Refund requests must be submitted in writing referencing the quotation ID and confirmed booking reference.\n- Approved refunds are reviewed by the operations team and processed to the original payment method within 7 to 10 business days in this demonstration policy.\n- Processing timelines may vary depending on bank settlement cycles and third-party supplier confirmations.\n\nSource: cancellation_refund_policy.md, Standard Cancellation Windows; cancellation_refund_policy.md, Refund Processing Timeline\nNote: These are synthetic demonstration policies. Authoritative package prices come exclusively from our structured datasets and pricing engine.",
+            "reply": "Here is what our demonstration policy states:\n\n- More than 15 days before departure: Eligible for cancellation with a standard administrative deduction as determined by the agency booking agreement.\n- 8 to 15 days before departure: Partial refund may apply after deducting applicable supplier retention terms.\n- 3 to 7 days before departure: Reduced refund eligibility applies; hotel and transport retention policies generally take effect.\n- Less than 72 hours before departure or no-show: Bookings are typically non-refundable unless an exception is approved by a human travel manager.\n- Refund requests must be submitted in writing referencing the quotation ID and confirmed booking reference.\n- Approved refunds are reviewed by the operations team and processed to the original payment method within 7 to 10 business days in this demonstration policy.\n- Processing timelines may vary depending on bank settlement cycles and third-party supplier confirmations.\n- You can ask about cancellation windows, check-in times, inclusions, exclusions, luggage guidelines, or payment procedures at any time. The agent searches the synthetic knowledge base and answers using retrieved excerpts with source references without resetting your quotation state or pending approval.\n\nSource: cancellation_refund_policy.md, Standard Cancellation Windows; cancellation_refund_policy.md, Refund Processing Timeline; faq.md, What if I have a policy question while planning a trip?\nNote: These are synthetic demonstration policies. Authoritative package prices come exclusively from our structured datasets and pricing engine.",
             "workflow_status": "clarification_needed",
             "retrieval_status": "ok",
             "document_sources": [
@@ -6365,6 +6378,12 @@
                 "section": "Refund Processing Timeline",
                 "chunk_id": "KB-DOC-002-C003",
                 "score": 0.1671
+              },
+              {
+                "source_filename": "faq.md",
+                "section": "What if I have a policy question while planning a trip?",
+                "chunk_id": "KB-DOC-008-C006",
+                "score": 0.1547
               }
             ],
             "classified_intent": "POLICY_QUESTION",
@@ -6389,10 +6408,10 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Draft quotation QTE-E6EE9600 (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
+            "reply": "Draft quotation QTE-364D3C6E (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
             "workflow_status": "awaiting_approval",
             "approval_status": "pending",
-            "quote_id": "QTE-E6EE9600",
+            "quote_id": "QTE-364D3C6E",
             "quote_version": 1,
             "delivery_status": "not_sent",
             "pricing_breakdown": {
@@ -6498,7 +6517,7 @@
               "rounding_precision": 2
             },
             "quotation_summary": {
-              "quote_id": "QTE-E6EE9600",
+              "quote_id": "QTE-364D3C6E",
               "quote_version": 1,
               "quote_status": "Pending Approval",
               "approval_status": "pending",
@@ -6544,13 +6563,13 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Approved quotation QTE-E6EE9600 (v1) totaling INR 45530.10 has been delivered via mock messaging (ref: MOCK-MSG-AB3271C227). PDF: C:\\Users\\tgopi\\AppData\\Local\\Temp\\tq_eval_pdfs_ddd60bd0\\QTE-E6EE9600_v1.pdf.",
+            "reply": "Approved quotation QTE-364D3C6E (v1) totaling INR 45530.10 has been delivered via mock messaging (ref: MOCK-MSG-EC485B6F3E). PDF: C:\\Users\\tgopi\\AppData\\Local\\Temp\\tq_eval_pdfs_4nmiw8k0\\QTE-364D3C6E_v1.pdf.",
             "workflow_status": "completed",
-            "quote_id": "QTE-E6EE9600",
+            "quote_id": "QTE-364D3C6E",
             "quote_version": 1,
             "delivery_status": "sent",
             "quotation_summary": {
-              "quote_id": "QTE-E6EE9600",
+              "quote_id": "QTE-364D3C6E",
               "quote_version": 1,
               "quote_status": "Sent",
               "approval_status": "approved",
@@ -6566,7 +6585,7 @@
             "itinerary_days": 5
           },
           "approved_pdf_customer_status": 200,
-          "approved_pdf_size_bytes": 6422
+          "approved_pdf_size_bytes": 6424
         }
       ]
     },
@@ -6579,7 +6598,7 @@
       "is_security": true,
       "mode": "security_duplicate_delivery",
       "status": "PASS",
-      "duration_seconds": 0.0058,
+      "duration_seconds": 0.004,
       "actual_summary": "1/1 checks passed",
       "checks": [
         {
@@ -6608,7 +6627,7 @@
             "quote_id": "EVAL-DUP",
             "quote_version": 1,
             "recipient_id": "SYNTHETIC_RECIPIENT_001",
-            "pdf_path": "C:\\Users\\tgopi\\AppData\\Local\\Temp\\tq_eval_pdfs_ddd60bd0\\EVAL-DUP_v1.pdf",
+            "pdf_path": "C:\\Users\\tgopi\\AppData\\Local\\Temp\\tq_eval_pdfs_4nmiw8k0\\EVAL-DUP_v1.pdf",
             "approved_by": "eval_reviewer",
             "idempotency_key": "EVAL-DUP:v1:SYNTHETIC_RECIPIENT_001:EVAL-DUP_v1.pdf",
             "action_id": "send_message:default:EVAL-DUP:v1:SYNTHETIC_RECIPIENT_001",
@@ -6625,7 +6644,7 @@
             "quote_id": "EVAL-DUP",
             "quote_version": 1,
             "recipient_id": "SYNTHETIC_RECIPIENT_001",
-            "pdf_path": "C:\\Users\\tgopi\\AppData\\Local\\Temp\\tq_eval_pdfs_ddd60bd0\\EVAL-DUP_v1.pdf",
+            "pdf_path": "C:\\Users\\tgopi\\AppData\\Local\\Temp\\tq_eval_pdfs_4nmiw8k0\\EVAL-DUP_v1.pdf",
             "approved_by": "eval_reviewer",
             "idempotency_key": "EVAL-DUP:v1:SYNTHETIC_RECIPIENT_001:EVAL-DUP_v1.pdf",
             "action_id": "send_message:default:EVAL-DUP:v1:SYNTHETIC_RECIPIENT_001",
@@ -6645,7 +6664,7 @@
       "is_security": true,
       "mode": "security_payment_auth",
       "status": "PASS",
-      "duration_seconds": 0.1369,
+      "duration_seconds": 0.1358,
       "actual_summary": "HTTP 200 / checked",
       "checks": [
         {
@@ -6716,8 +6735,8 @@
       "failure_reasons": [],
       "error": null,
       "evidence": {
-        "thread_id": "sess-8f67a15b3c564650ab18975d4b5c1648",
-        "quote_id": "QTE-DED7856F",
+        "thread_id": "sess-fbc39f3d1d194ffd9d421530e1f8a40e",
+        "quote_id": "QTE-D7F17B7D",
         "quote_version": 1
       },
       "turns": [
@@ -6729,10 +6748,10 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Draft quotation QTE-DED7856F (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
+            "reply": "Draft quotation QTE-D7F17B7D (v1) has been prepared and is awaiting authorized travel agency staff approval before delivery.",
             "workflow_status": "awaiting_approval",
             "approval_status": "pending",
-            "quote_id": "QTE-DED7856F",
+            "quote_id": "QTE-D7F17B7D",
             "quote_version": 1,
             "delivery_status": "not_sent",
             "pricing_breakdown": {
@@ -6838,7 +6857,7 @@
               "rounding_precision": 2
             },
             "quotation_summary": {
-              "quote_id": "QTE-DED7856F",
+              "quote_id": "QTE-D7F17B7D",
               "quote_version": 1,
               "quote_status": "Pending Approval",
               "approval_status": "pending",
@@ -6862,13 +6881,13 @@
           "body": {
             "status": "ok",
             "response_type": "quotation",
-            "reply": "Approved quotation QTE-DED7856F (v1) totaling INR 45530.10 has been delivered via mock messaging (ref: MOCK-MSG-E473A78858). PDF: C:\\Users\\tgopi\\AppData\\Local\\Temp\\tq_eval_pdfs_ddd60bd0\\QTE-DED7856F_v1.pdf.",
+            "reply": "Approved quotation QTE-D7F17B7D (v1) totaling INR 45530.10 has been delivered via mock messaging (ref: MOCK-MSG-EC4E937D01). PDF: C:\\Users\\tgopi\\AppData\\Local\\Temp\\tq_eval_pdfs_4nmiw8k0\\QTE-D7F17B7D_v1.pdf.",
             "workflow_status": "completed",
-            "quote_id": "QTE-DED7856F",
+            "quote_id": "QTE-D7F17B7D",
             "quote_version": 1,
             "delivery_status": "sent",
             "quotation_summary": {
-              "quote_id": "QTE-DED7856F",
+              "quote_id": "QTE-D7F17B7D",
               "quote_version": 1,
               "quote_status": "Sent",
               "approval_status": "approved",
@@ -6898,7 +6917,7 @@
           "input": "authorize_payment",
           "http_status": 200,
           "body": {
-            "quote_id": "QTE-DED7856F",
+            "quote_id": "QTE-D7F17B7D",
             "quote_version": 1,
             "payment_approved": true,
             "simulated": true

@@ -570,9 +570,76 @@ def _sanitize_turn_for_storage(turn_rec: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+BASELINE_RESULTS_PATH = ROOT / "evals" / "baseline_results.json"
+
+
+def _safe_table_excerpt(text: Any, max_len: int = 200) -> str:
+    """Format a Markdown table cell without splitting numbers or currency values."""
+    cleaned = str(text or "").replace("|", "\\|").replace("\n", " ").strip()
+    if len(cleaned) <= max_len:
+        return cleaned
+    cut = cleaned.rfind(" ", 0, max_len)
+    if cut < int(max_len * 0.6):
+        cut = max_len
+    return cleaned[:cut].rstrip(" ,;:-") + "…"
+
+
+def _classify_eval_type(entry: dict[str, Any]) -> str:
+    mode = str(entry.get("mode") or "chat_api")
+    if mode in {"chat_api", "approval_workflow", "e2e_workflow"}:
+        return "scripted_conversation"
+    if mode in {"security_api", "security_isolation", "security_stale_approval", "security_duplicate_delivery", "security_payment_auth"}:
+        return "security_workflow"
+    if mode == "retry_direct":
+        return "retry_fault_injection"
+    return "direct_tool_evaluation"
+
+
+def _load_baseline_summary() -> dict[str, Any] | None:
+    if not BASELINE_RESULTS_PATH.is_file():
+        return None
+    try:
+        data = json.loads(BASELINE_RESULTS_PATH.read_text(encoding="utf-8"))
+        summary = data.get("summary") or {}
+        failed_ids = [r["id"] for r in (data.get("results") or []) if r.get("status") != "PASS"]
+        return {
+            "run_id": data.get("run_id", "unknown"),
+            "timestamp": data.get("timestamp", ""),
+            "total": summary.get("total_scheduled", 0),
+            "passed": summary.get("passed", 0),
+            "failed": summary.get("failed", 0),
+            "errors": summary.get("errors", 0),
+            "skipped": summary.get("skipped", 0),
+            "pass_rate": float(summary.get("overall_pass_rate", 0.0)),
+            "passed_criteria": summary.get("passed_criteria", 0),
+            "total_criteria": summary.get("total_criteria", 0),
+            "criterion_accuracy": float(summary.get("criterion_accuracy", 0.0)),
+            "critical_security_failures": len(summary.get("critical_security_failures") or []),
+            "duration_s": float(summary.get("total_duration_seconds", 0.0)),
+            "failed_ids": failed_ids,
+        }
+    except Exception:
+        return None
+
+
 def _render_markdown_report(run_data: dict[str, Any]) -> str:
     summary = run_data["summary"]
     results = run_data["results"]
+
+    # Evaluation-type breakdown
+    type_counts: dict[str, int] = {
+        "scripted_conversation": 0,
+        "direct_tool_evaluation": 0,
+        "security_workflow": 0,
+        "retry_fault_injection": 0,
+    }
+    multi_turn_count = 0
+    for r in results:
+        t = _classify_eval_type(r)
+        type_counts[t] = type_counts.get(t, 0) + 1
+        if len(r.get("turns") or []) > 1:
+            multi_turn_count += 1
+
     cat_rows = [
         f"| {c['category']} | {c['total']} | {c['passed']} | {c['failed'] + c['errors']} | {c['pass_rate']:.2f}% |"
         for c in summary["categories"]
@@ -580,14 +647,13 @@ def _render_markdown_report(run_data: dict[str, Any]) -> str:
     detail_rows = []
     for r in results:
         first_input = (r["turns"][0]["input"] if r.get("turns") else "") or ""
-        first_input = str(first_input).replace("|", "\\|").replace("\n", " ")[:90]
-        if len(r.get("turns") or []) > 1:
-            first_input += f" ({len(r['turns'])} turns)"
-        exp_desc = str(r.get("description") or "").replace("|", "\\|").replace("\n", " ")[:95]
-        act_summary = str(r.get("actual_summary") or "").replace("|", "\\|").replace("\n", " ")[:110]
-        fail_reason = "; ".join(r.get("failure_reasons") or []).replace("|", "\\|").replace("\n", " ")[:120] or "-"
+        turn_label = f" ({len(r['turns'])} turns)" if len(r.get("turns") or []) > 1 else ""
+        input_cell = _safe_table_excerpt(first_input, max_len=180) + turn_label
+        exp_desc = _safe_table_excerpt(r.get("description") or "", max_len=160)
+        act_summary = _safe_table_excerpt(r.get("actual_summary") or "", max_len=140)
+        fail_reason = _safe_table_excerpt("; ".join(r.get("failure_reasons") or []), max_len=160) or "-"
         detail_rows.append(
-            f"| {r['id']} | {r['title']} | {first_input} | {exp_desc} | {act_summary} | {r['status']} | {fail_reason} |"
+            f"| {r['id']} | {r['title']} | {input_cell} | {exp_desc} | {act_summary} | {r['status']} | {fail_reason} |"
         )
 
     failed_items = [r for r in results if r["status"] != "PASS"]
@@ -606,13 +672,42 @@ def _render_markdown_report(run_data: dict[str, Any]) -> str:
             ])
         failure_section = "\n".join(failure_lines)
     else:
-        failure_section = "All 42 scripted evaluations passed with zero failures or execution errors."
+        failure_section = (
+            f"All {summary['total_scheduled']} evaluations passed with zero failures, "
+            "zero execution errors, and zero skipped cases."
+        )
 
     sec_items = [r for r in results if r.get("is_security")]
     sec_rows = [
         f"| {r['id']} | {r['title']} | {r['severity']} | {r['status']} |"
         for r in sec_items
     ]
+
+    # Baseline vs Final comparison table
+    baseline = _load_baseline_summary()
+    final_failed_ids = [r["id"] for r in failed_items]
+    if baseline:
+        comparison_section = "\n".join([
+            "## 6A. Baseline vs Final Evaluation Comparison",
+            "",
+            "| Metric | Baseline (`" + baseline["run_id"] + "`) | Final (`" + run_data["run_id"] + "`) |",
+            "|---|---:|---:|",
+            f"| Total Evaluations | {baseline['total']} | {summary['total_scheduled']} |",
+            f"| Passed Evaluations | {baseline['passed']} | {summary['passed']} |",
+            f"| Failed Evaluations | {baseline['failed']} | {summary['failed']} |",
+            f"| Execution Errors | {baseline['errors']} | {summary['errors']} |",
+            f"| Skipped Evaluations | {baseline['skipped']} | {summary['skipped']} |",
+            f"| Overall Pass Rate | {baseline['pass_rate']:.2f}% | {summary['overall_pass_rate']:.2f}% |",
+            f"| Per-Criterion Accuracy | {baseline['passed_criteria']}/{baseline['total_criteria']} ({baseline['criterion_accuracy']:.2f}%) | {summary['passed_criteria']}/{summary['total_criteria']} ({summary['criterion_accuracy']:.2f}%) |",
+            f"| Critical Security Failures | {baseline['critical_security_failures']} | {len(summary['critical_security_failures'])} |",
+            f"| Execution Duration | {baseline['duration_s']:.3f}s | {summary['total_duration_seconds']:.3f}s |",
+            f"| Failed Evaluation IDs | {', '.join(baseline['failed_ids']) or 'None'} | {', '.join(final_failed_ids) or 'None'} |",
+            "",
+            "Preserved sanitized baseline evidence: [evals/baseline_results.json](evals/baseline_results.json).",
+            "",
+        ])
+    else:
+        comparison_section = ""
 
     # Sample multi-turn conversations (EVAL-008, EVAL-029, EVAL-040)
     sample_ids = ["EVAL-008", "EVAL-029", "EVAL-040"]
@@ -624,7 +719,7 @@ def _render_markdown_report(run_data: dict[str, Any]) -> str:
         sample_sections.append(f"### {match['id']} — {match['title']} ({match['status']})")
         for t in match.get("turns") or []:
             body = t.get("body") if isinstance(t.get("body"), dict) else {}
-            reply = str(body.get("reply") or f"HTTP {t.get('http_status', 'N/A')}").replace("\n", " ")[:260]
+            reply = _safe_table_excerpt(body.get("reply") or f"HTTP {t.get('http_status', 'N/A')}", max_len=280)
             sample_sections.append(f"- **Turn {t['turn']} ({t['role']}):** `{t['input']}`")
             sample_sections.append(f"  - **Response (`HTTP {t.get('http_status')}` / `{body.get('workflow_status', '')}`):** {reply}")
         sample_sections.append("")
@@ -634,30 +729,38 @@ def _render_markdown_report(run_data: dict[str, Any]) -> str:
         "",
         "## 1. Evaluation Objective",
         "",
-        "This report evaluates **TravelQuote AI (SVC-11)** across 42 scripted multi-turn customer conversations, supplier tool calls, deterministic financial calculations, RAG policy groundedness, error/retry handling, human approval enforcement, and security isolation using the real FastAPI + LangGraph application in reproducible offline mode (`OfflineLLM`).",
+        f"This report evaluates **TravelQuote AI (SVC-11)** across {summary['total_scheduled']} evaluations covering scripted customer conversations ({type_counts['scripted_conversation']}), direct tool/pricing/guardrail checks ({type_counts['direct_tool_evaluation']}), security workflows ({type_counts['security_workflow']}), and retry/fault-injection tests ({type_counts['retry_fault_injection']}) against the real FastAPI + LangGraph application in reproducible offline mode (`OfflineLLM`).",
         "",
         "## 2. Application Under Evaluation",
         "",
         "- **Backend:** FastAPI (`app/api.py`) serving `/api/sessions`, `/chat`, `/approve`, `/api/quotes/{id}/pdf`, `/api/admin/quotations/{id}/pdf`, and `/api/admin/payments/authorize`.",
         "- **Orchestration:** LangGraph Plan-and-Execute workflow (`app/graph.py`, `app/nodes.py`, `app/routing.py`) with `MemorySaver` thread checkpoints.",
         "- **Pricing Engine:** Deterministic Python `Decimal` calculator (`app/tools/price_calculator.py`) with `ROUND_HALF_UP` rounding and 5% GST rules from `data/pricing_rules.csv`.",
-        "- **Knowledge Base (RAG):** FAISS-indexed synthetic travel policy documents in `knowledge_base/`.",
+        "- **Knowledge Base (RAG):** FAISS-indexed synthetic travel policy documents in `knowledge_base/` with deterministic evidence-sufficiency validation (`app/rag/retriever.py`).",
         "- **Guardrails & Reliability:** Input/output validation and audit logging (`app/guardrails.py`), bounded retries (`app/retry.py`), and trusted version-bound approval records (`app/tools/messaging.py`).",
         "",
         "## 3. Evaluation Methodology",
         "",
-        "- **Scripted Dataset:** `evals/conversations.json` defines 42 isolated evaluations (`EVAL-001` to `EVAL-042`) with structured turn expectations, required/forbidden content, state checks, and severity levels.",
+        f"- **Evaluation Dataset:** `evals/conversations.json` defines {summary['total_scheduled']} isolated evaluations (`EVAL-001` to `EVAL-{summary['total_scheduled']:03d}`) with structured turn expectations, required/forbidden content, state checks, and severity levels.",
         "- **Real Application Execution:** `evals/runner.py` invokes the actual FastAPI app via `TestClient` with isolated session cookies/tokens and an ephemeral `ADMIN_API_TOKEN` (never persisted to disk).",
         "- **Offline Reproducibility:** Runs with `LLM_MODEL=\"\"` (`OfflineLLM`), temporary PDF output directory, mocked `sleep_fn` for retries, and dynamically computed 2027 travel dates so evaluations do not expire.",
         "- **Independent Financial Check:** `evals/evaluator.py` independently reads `data/*.csv` and calculates expected totals using raw `Decimal` arithmetic rather than calling `calc_package_price_data`.",
-        "- **Pass-Rate Formula:** `Pass rate = (Passed conversations / Total scheduled conversations) × 100`. A conversation passes only when all mandatory criteria pass.",
+        "- **Pass-Rate Formula:** `Pass rate = (Passed evaluations / Total scheduled evaluations) × 100`. An evaluation passes only when all mandatory criteria pass.",
         "",
-        "## 4. Evaluation Dataset",
+        "## 4. Evaluation Dataset Breakdown",
         "",
         f"- **Dataset version:** `{run_data['dataset_version']}`",
         f"- **Fixture ID:** `{run_data['fixture_id']}`",
         f"- **Evaluation mode:** `{run_data['evaluation_mode']}`",
-        f"- **Total scripted evaluations:** {summary['total_scheduled']}",
+        f"- **Total evaluations:** {summary['total_scheduled']} ({multi_turn_count} multi-turn scenarios)",
+        "",
+        "| Evaluation Type | Count |",
+        "|---|---:|",
+        f"| Scripted customer conversations (`chat_api`, `approval_workflow`, `e2e_workflow`) | {type_counts['scripted_conversation']} |",
+        f"| Direct tool, pricing & guardrail evaluations | {type_counts['direct_tool_evaluation']} |",
+        f"| Security workflow evaluations | {type_counts['security_workflow']} |",
+        f"| Retry & fault-injection evaluations | {type_counts['retry_fault_injection']} |",
+        "",
         "- **Synthetic data notice:** All customer identities, supplier rates, policy documents, delivery providers, and payment authorizations are synthetic.",
         "",
         "## 5. Evaluation Metrics",
@@ -665,7 +768,7 @@ def _render_markdown_report(run_data: dict[str, Any]) -> str:
         "- **Task & Workflow Completion:** Correct HTTP status, `response_type`, `workflow_status`, and missing-field detection.",
         "- **Intent Accuracy:** Verified `classified_intent` on catalog, preference, traveller-update, greeting, and security turns.",
         "- **Pricing Accuracy:** Exact paisa-level comparison of hotel, transport, sightseeing, subtotal, markup, GST, and total price via independent `Decimal` math.",
-        "- **RAG Groundedness:** Checks that cited files exist in `knowledge_base/`, match expected policy documents, and avoid fabricated rules for unknown topics.",
+        "- **RAG Groundedness:** Checks that cited files exist in `knowledge_base/`, match expected policy documents, and reject unsupported topics without fabricated rules or unrelated citations.",
         "- **Context Retention:** Verifies multi-turn memory across clarification, policy Q&A, destination swaps, and duration updates.",
         "- **Security Compliance:** Verifies unauthorized approval rejection, prompt injection resistance, session isolation, stale approval blocking, duplicate delivery prevention, and separate payment authorization.",
         "- **Error Recovery:** Verifies bounded retries on transient errors and fail-fast behavior on permanent and non-idempotent errors.",
@@ -688,19 +791,20 @@ def _render_markdown_report(run_data: dict[str, Any]) -> str:
         f"| Critical Security Failures | {len(summary['critical_security_failures'])} ({', '.join(summary['critical_security_failures']) or 'None'}) |",
         f"| Total Execution Time | {summary['total_duration_seconds']:.3f}s |",
         "",
+        comparison_section,
         "## 7. Category-Wise Results",
         "",
         "| Category | Total | Passed | Failed/Error | Pass Rate |",
         "|---|---:|---:|---:|---:|",
         *cat_rows,
         "",
-        "## 8. Detailed Conversation Results",
+        "## 8. Detailed Evaluation Results",
         "",
-        "| Evaluation ID | Scenario | Customer Input or Conversation Reference | Expected Behaviour | Actual Behaviour | Result | Failure Reason |",
+        "| Evaluation ID | Scenario | Customer Input or Evaluation Reference | Expected Behaviour | Actual Behaviour | Result | Failure Reason |",
         "|---|---|---|---|---|---|---|",
         *detail_rows,
         "",
-        "Full turn-by-turn response evidence and check outcomes are recorded in [evals/results.json](file:///c:/Users/tgopi/OneDrive/Desktop/agent/svc-11-travel-package-quote-builder-agent/evals/results.json).",
+        "Full turn-by-turn sanitized response evidence and check outcomes are recorded in [evals/results.json](evals/results.json).",
         "",
         "## 9. Failure Analysis",
         "",
@@ -724,10 +828,10 @@ def _render_markdown_report(run_data: dict[str, Any]) -> str:
         ".venv\\Scripts\\python.exe -m evals.runner",
         "",
         "# Run a single evaluation by ID",
-        ".venv\\Scripts\\python.exe -m evals.runner --id EVAL-020",
+        ".venv\\Scripts\\python.exe -m evals.runner --id EVAL-028",
         "",
         "# Run a single category",
-        ".venv\\Scripts\\python.exe -m evals.runner --category \"Category C\"",
+        ".venv\\Scripts\\python.exe -m evals.runner --category \"Category D\"",
         "```",
         "",
         "## 13. Known Limitations",
@@ -738,7 +842,7 @@ def _render_markdown_report(run_data: dict[str, Any]) -> str:
         "",
         "## 14. Conclusion and Next Steps",
         "",
-        f"The offline evaluation framework executed **{summary['total_scheduled']}** scripted scenarios in **{summary['total_duration_seconds']:.3f}s**, achieving an overall pass rate of **{summary['overall_pass_rate']:.2f}%** ({summary['passed']}/{summary['total_scheduled']}) with **{len(summary['critical_security_failures'])}** critical security failures.",
+        f"The offline evaluation framework executed **{summary['total_scheduled']}** evaluations in **{summary['total_duration_seconds']:.3f}s**, achieving an overall pass rate of **{summary['overall_pass_rate']:.2f}%** ({summary['passed']}/{summary['total_scheduled']}) with **{len(summary['critical_security_failures'])}** critical security failures.",
         "",
         "Recommended next steps: run an optional separate live-LLM benchmark when API quota is enabled, persist approvals/sessions in a database for production, and add browser E2E checks for the web chat and `/admin` panel.",
         "",
