@@ -350,8 +350,16 @@ def classify_intent(text: str, existing_trip: dict[str, Any] | None = None) -> s
     if has_sightseeing and not has_explicit_quote and not has_dates and not has_budget_or_pax:
         return "SIGHTSEEING_SEARCH"
 
-    # Day-wise itinerary request (can work preliminarily without pricing/dates)
-    if _ITINERARY_REQUEST_RE.search(clean) and not has_dates and not has_budget_or_pax:
+    # Day-wise itinerary request (can work preliminarily without pricing/dates;
+    # duration words like "3-day" must NOT block itinerary routing)
+    has_non_duration_quote_fields = bool(
+        re.search(
+            r"\b(?:budget|adults?|children|members?|people|persons?|guests?|travellers?|travelers?|₹|\binr\b|\brs\.?)\b",
+            clean,
+            re.I,
+        )
+    )
+    if _ITINERARY_REQUEST_RE.search(clean) and not has_dates and not has_non_duration_quote_fields:
         return "ITINERARY_REQUEST"
 
     # Traveller count update when an existing trip is present (e.g. "Make it five members.")

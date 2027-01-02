@@ -1796,6 +1796,8 @@ def chat(body: ChatIn, request: Request):
     if intent == "greeting":
         return _safe_json_response(
             {
+                "status": "ok",
+                "response_type": "greeting",
                 "reply": _GREETING_REPLY,
                 "pending_action": None,
                 "workflow_status": "greeting",
